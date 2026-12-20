@@ -43,7 +43,7 @@ const CT = (() => {
     const alvo = $('#c-baixados');
     alvo.innerHTML = '<small style="color:var(--texto-3)">Procurando…</small>';
     try { baixados = await (await fetch('/api/baixados')).json(); } catch { baixados = []; }
-    if (!baixados.length) { alvo.innerHTML = '<div class="vazio">Nenhum vídeo baixado ainda. Use a opção 🔗 Link.</div>'; return; }
+    if (!baixados.length) { alvo.innerHTML = vazioAcao('Nenhum vídeo baixado ainda. Use a opção Link aqui em cima.', 'Editar novo vídeo', 'novo'); return; }
     alvo.innerHTML = baixados.map((v) => `<button class="c-baixado${link.projeto === v.id ? ' sel' : ''}" data-id="${esc(v.id)}">
         <b>${esc(v.titulo)}</b>
         <small>${esc([v.origem?.canal, v.origem?.plataforma].filter(Boolean).join(' · '))}${v.origem ? ' · ' : ''}${hms(v.duracao)} · ${tamanhoTxt(v.tamanho)} · baixado em ${new Date(v.em).toLocaleDateString('pt-BR')}</small>
@@ -293,7 +293,7 @@ const CT = (() => {
     return {
       titulo: $('#c-titulo').value.trim(), formato: 'cortes', orientacao: 'vertical',
       roteiro: $('#c-roteiro').value.trim() || 'Escolha os melhores momentos do vídeo.',
-      musica: valorUnico($('#c-musica')) || null, plataformas: ['youtube', 'instagram', 'tiktok'],
+      musica: valorUnico($('#c-musica')) || null, plataformas: ['youtube', 'instagram', 'tiktok'], perfil: $('#c-perfil')?.value || 'livre',
       legenda: leg.valor(), modo: modoCortes(),
       quantidade: modoCortes() === 'melhores' ? valorUnico($('#c-mm-quantidade')) : valorUnico($('#c-quantidade')),
       duracaoCorte: modoCortes() === 'melhores' ? valorUnico($('#c-mm-duracao')) : valorUnico($('#c-duracao')),
@@ -301,7 +301,7 @@ const CT = (() => {
     };
   }
   function faltando() {
-    if (!slug($('#c-titulo').value)) return 'Dê um nome para os cortes.';
+    if (!slug($('#c-titulo').value)) return 'Dê um nome.';
     if (origem === 'arquivo' && !videos.itens.length) return 'Anexe o vídeo longo.';
     if (origem === 'link' && link.aovivo && !link.baixado) return 'Espere o 1º minuto da gravação (para marcar a webcam).';
     if (origem === 'link' && !link.baixado) return link.info?.aoVivo ? 'Clique em "Começar a gravar" (passo 2).' : 'Baixe o vídeo pelo link (passo 2).';
@@ -310,11 +310,8 @@ const CT = (() => {
   }
   const botao = () => {
     prepararBotao(form, faltando)();
-    const temLink = link.info || /^https?:\/\//i.test($('#c-link').value.trim());
-    travarBotao($('#c-baixar'), link.baixado || temLink ? null : 'Cole o link do vídeo (começa com http).');
-    $('#c-baixar').disabled = !!link.baixado;
+    $('#c-baixar').disabled = link.baixado || !(link.info || /^https?:\/\//i.test($('#c-link').value.trim()));
   };
-  queueMicrotask(() => { try { botao(); } catch {} }); // já mostra o que falta quando a tela abre
   $('.enviar', form).onclick = () => {
     const f = faltando(); if (f) return void ($('.erro-msg', form).textContent = f);
     if (origem === 'link' || origem === 'baixados') return enviarPedido(form, { ...dadosPedido(), continuar: true }, [], null);
@@ -391,7 +388,7 @@ const KR = (() => {
   }
   aoMudarFontes.push(desenharFontes);
   function faltando() {
-    if (!slug($('#k-titulo').value)) return 'Dê um nome para o carrossel.';
+    if (!slug($('#k-titulo').value)) return 'Dê um nome.';
     if (!$('#k-roteiro').value.trim()) return 'Escreva o assunto ou o conteúdo dos slides.';
     return null;
   }
@@ -470,7 +467,7 @@ async function abrirPecas(id) {
     </div>`).join('') || '<div class="vazio">Nada gerado ainda.</div>';
   const acoes = [`<button class="botao fantasma" onclick="fetch('/api/projetos/${id}/abrir',{method:'POST'})">Abrir pasta</button>`];
   if (cortes) acoes.unshift(`<button class="botao fantasma" onclick="fecharPecas(); RV.abrir('${id}')" title="Ajustar começo e fim e gerar de novo sem o Claude">✂ Revisar tempos</button>`);
-  if (cortes) acoes.unshift(`<span class="pc-mais"><select class="campo" id="pc-mais-n"><option value="5">5</option><option value="10" selected>10</option><option value="15">15</option></select><button class="botao" id="pc-mais" title="O Claude procura mais momentos na live, sem repetir os cortes que já existem">+ Gerar mais cortes</button></span>`);
+  if (cortes) acoes.unshift(`<span class="pc-mais"><select class="campo" id="pc-mais-n"><option value="5">5</option><option value="10" selected>10</option><option value="15">15</option></select><button class="botao" id="pc-mais" title="O agente procura mais momentos na live, sem repetir os cortes que já existem">+ Gerar mais cortes</button></span>`);
   if (!cortes) acoes.unshift('<button class="botao fantasma" data-copiar="carrossel/legenda-post.txt">Copiar legenda do post</button>', '<button class="botao" id="pc-todos">Baixar todos</button>');
   $('#pc-acoes').innerHTML = acoes.join('');
   $$('#m-pecas [data-copiar]').forEach((b) => {
@@ -482,7 +479,7 @@ async function abrirPecas(id) {
       } catch { b.textContent = 'Não deu para copiar'; }
     };
   });
-  // ajuste de UM corte: vira um pedido de ajuste para o Claude dizendo qual corte (número, título e tempos da live)
+  // ajuste de UM corte: vira um pedido de ajuste para o agente dizendo qual corte (número, título e tempos da live)
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   $$('#pc-grade [data-ajustar]').forEach((b) => (b.onclick = () => {
     const caixa = $(`#pc-grade [data-ajuste="${b.dataset.ajustar}"]`);
@@ -1677,15 +1674,15 @@ const AV = (() => {
     $('#av-dica').textContent = e.status === 'parado' ? 'O programa foi fechado durante a live. Se ela ainda estiver no ar, clique em "Continuar gravando" (o que já foi gravado fica).'
       : `Trecho novo, ainda sem corte: ${min(novo)}. ${e.juntando ? 'Preparando a gravação para os cortes…' : ''}`;
     const ac = [];
-    ac.push(`<button class="botao" id="av-cortar" ${novo < 60 || e.juntando ? 'disabled' : ''} title="O Claude faz cortes só do trecho novo">✨ Gerar cortes agora</button>`);
+    ac.push(`<button class="botao" id="av-cortar" ${novo < 60 || e.juntando ? 'disabled' : ''} title="O agente faz cortes só do trecho novo">✨ Gerar cortes agora</button>`);
     if (e.cortes) ac.push(`<button class="botao fantasma" onclick="AV.fechar(); abrirPecas('${id}')">▶ Ver cortes (${e.cortes})</button>`);
     if (['gravando'].includes(e.status)) ac.push('<button class="botao fantasma" id="av-parar">Parar de gravar</button>');
     if (e.status === 'parado' || e.status === 'erro') ac.push('<button class="botao fantasma" id="av-continuar">Continuar gravando</button>');
-    ac.push(`<button class="botao fantasma" onclick="abrirEdicao('${id}')">Ver andamento do Claude</button>`);
+    ac.push(`<button class="botao fantasma" onclick="abrirEdicao('${id}')">Ver andamento do agente</button>`);
     $('#av-acoes').innerHTML = ac.join('');
     $('#av-cortar') && ($('#av-cortar').onclick = async () => {
       const r = await fetch(`/api/projetos/${id}/aovivo/cortes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo: typeof MODELO !== 'undefined' ? MODELO : '' }) });
-      const d = await r.json(); if (!r.ok) return alert(d.erro);
+      const d = await r.json(); if (!r.ok) return aviso(d.erro);
       fechar(); abrirEdicao(id);
     });
     $('#av-parar') && ($('#av-parar').onclick = async () => {
@@ -1694,7 +1691,7 @@ const AV = (() => {
     });
     $('#av-continuar') && ($('#av-continuar').onclick = async () => {
       const r = await fetch(`/api/projetos/${id}/aovivo`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link: e.link, cortesACada: e.cortesACada }) });
-      const d = await r.json(); if (!r.ok) alert(d.erro); atualizar();
+      const d = await r.json(); if (!r.ok) aviso(d.erro); atualizar();
     });
     if (['gravando', 'encerrando'].includes(e.status) || e.juntando) timer = setTimeout(atualizar, 3000);
   }
@@ -1829,24 +1826,22 @@ const RV = (() => {
     $('#rv-gerar').textContent = n ? `Gerar ${n} corte(s)` : 'Nada para gerar';
     $('#rv-gerar').disabled = !n || !!d.job?.rodando;
     $('#rv-salvar').disabled = !sujo || !!d.job?.rodando;
-    $('#rv-gerar').title = d.job?.rodando ? 'Espere terminar o que está rodando.' : n ? '' : 'Nenhum corte novo ou mudado para gerar.';
-    $('#rv-salvar').title = d.job?.rodando ? 'Espere terminar o que está rodando.' : sujo ? '' : 'Nada mudou desde que você salvou.';
     const vivos = lista().filter((c) => !c.descartado);
     $('#rv-meta').textContent = `${vivos.length} corte(s) aprovado(s) · ${lista().filter((c) => c.descartado).length} descartado(s) · vídeo de ${mm(d.duracao)}${d.temChat ? ' · com chat da live' : ''}${sujo ? ' · alterações não salvas' : ''}`;
   }
   async function salvar() {
     const corpo = { cortes: [...mudancas].map(([n, m]) => ({ n, ...m })), novos };
     const r = await fetch(`/api/projetos/${id}/revisao`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-    const x = await r.json(); if (!r.ok) { alert(x.erro); return false; }
+    const x = await r.json(); if (!r.ok) { aviso(x.erro); return false; }
     d = x; mudancas = new Map(); novos = []; desenhar(); return true;
   }
   async function gerar() {
     const quantos = paraGerar().length + novos.length;
-    if (!confirm(`Gerar ${quantos} corte(s) agora?\n\nRoda no seu computador, sem o Claude (legenda, textos que pulam, zoom, sons). Os descartados somem da pasta cortes.`)) return;
+    if (!confirm(`Gerar ${quantos} corte(s) agora?\n\nRoda no seu computador, sem o agente (legenda, textos que pulam, zoom, sons). Os descartados somem da pasta cortes.`)) return;
     if ((mudancas.size || novos.length) && !(await salvar())) return;
     const so = lista().filter((c) => typeof c.n === 'number' && (c.descartado ? c.gerado : !c.gerado || status(c)[0] === 'mudou')).map((c) => c.n);
     const r = await fetch(`/api/projetos/${id}/revisao/gerar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ so }) });
-    const x = await r.json(); if (!r.ok) return alert(x.erro);
+    const x = await r.json(); if (!r.ok) return aviso(x.erro);
     d.job = x; acompanhar();
   }
   async function acompanhar() {
@@ -2062,7 +2057,7 @@ const SN = (() => {
         <div class="sn-nome"><b>${esc(x.nome)}</b>${x.programa ? '' : '<span class="status pronto">Seu</span>'}</div>
         ${x.desc ? `<div class="sn-desc">${esc(x.desc)}</div>` : ''}
         <div class="sn-meta">${esc(meta)}</div>
-        <code class="sn-uso" title="Clique para copiar (é assim que o Claude e o edicao.json chamam este som)">${esc(uso)}</code>
+        <code class="sn-uso" title="Clique para copiar (é assim que o agente e o edicao.json chamam este som)">${esc(uso)}</code>
         <div class="sn-progresso"><i></i></div><div class="sn-tempo"></div>
         ${x.programa ? '' : `<div class="sn-acoes">
           <label title="Volume no vídeo (100% = igual aos outros)">Volume <input type="range" class="sn-vol" min="10" max="300" step="5" value="${x.volume ?? 100}"><span>${x.volume ?? 100}%</span></label>
@@ -2080,7 +2075,7 @@ const SN = (() => {
     const passa = (x) => (!filtro || (filtro === 'meus' ? !x.programa : x.programa)) && (!busca || sem(`${x.id} ${x.nome} ${x.desc || ''}`).includes(busca));
     for (const [lista, alvo, vazio] of [['musicas', '#sn-musicas', 'Nenhuma música aqui. Importe uma música sua lá em cima.'], ['efeitos', '#sn-efeitos', 'Nenhum efeito aqui. Importe um efeito seu lá em cima.']]) {
       const itens = dados[lista].filter(passa);
-      $(alvo).innerHTML = itens.map(cartao).join('') || `<div class="vazio">${busca ? 'Nada com esse nome.' : vazio}</div>`;
+      $(alvo).innerHTML = itens.map(cartao).join('') || vazioAcao(busca ? 'Nada com esse nome.' : vazio, 'Importar biblioteca', 'biblioteca');
       $(lista === 'musicas' ? '#sn-qtd-musicas' : '#sn-qtd-efeitos').textContent = `${itens.length}`;
     }
   }
@@ -2206,13 +2201,13 @@ const AT = (() => {
         ? `Pronta para instalar: ${prep.resumo.adicionar} arquivos novos, ${prep.resumo.trocar} atualizados, ${prep.resumo.apagar} removidos.${prep.dependencias ? ' As bibliotecas mudaram: precisa de internet na hora de atualizar.' : ''}`
         : baixandoAgora ? `Baixando… ${mb(bx.baixado)}${bx.total ? ' de ' + mb(bx.total) : ''}` : bx?.erro ? '⚠ ' + bx.erro : on?.tamanho ? `Tamanho: ${mb(on.tamanho)}` : '';
       mostra('#at-conflitos', !!prep?.conflitos?.length);
-      if (prep?.conflitos?.length) $('#at-conflitos').innerHTML = `⚠ ${prep.conflitos.length} arquivo(s) do programa foram mudados neste computador (em geral, estilos que você criou). A versão nova entra e a sua fica guardada; depois é só pedir ao Claude para trazer suas mudanças de volta.`;
+      if (prep?.conflitos?.length) $('#at-conflitos').innerHTML = `⚠ ${prep.conflitos.length} arquivo(s) do programa foram mudados neste computador (em geral, estilos que você criou). A versão nova entra e a sua fica guardada; depois é só pedir ao agente para trazer suas mudanças de volta.`;
       mostra('#at-baixar', !prep && !baixandoAgora);
       $('#at-baixar').textContent = bx?.erro ? 'Tentar de novo' : 'Baixar';
       mostra('#at-aplicar', !!prep);
       mostra('#at-descartar', !!prep);
     }
-    // última atualização + mesclagem pelo Claude
+    // última atualização + mesclagem pelo agente
     const u = d.ultima;
     mostra('#at-ultima', !!u);
     if (u) {
@@ -2223,7 +2218,7 @@ const AT = (() => {
       if (m) {
         const e = m.estado, rodando = ['editando', 'na-fila'].includes(e?.status);
         $('#at-mescla-aviso').textContent = e?.status === 'pronto'
-          ? '✔ O Claude trouxe suas mudanças de volta. Confira seus estilos em "Estilos de vídeo".'
+          ? '✔ O agente trouxe suas mudanças de volta. Confira seus estilos em "Estilos de vídeo".'
           : `${u.conflitos.length} arquivo(s) tinham mudanças suas (${u.conflitos.slice(0, 4).join(', ')}${u.conflitos.length > 4 ? '…' : ''}). A versão nova está instalada; a sua ficou guardada em ${u.pastaMescla}.`;
         mostra('#at-mesclar', !rodando && e?.status !== 'pronto');
         $('#at-mesclar').textContent = e?.status === 'erro' ? '🔀 Tentar de novo' : '🔀 Trazer minhas mudanças de volta';
@@ -2235,7 +2230,7 @@ const AT = (() => {
         $('#at-relatorio').textContent = m.relatorio || '';
       }
     }
-    // continua olhando enquanto baixa ou o Claude trabalha
+    // continua olhando enquanto baixa ou o agente trabalha
     const ocupado = (bx && !bx.erro) || ['editando', 'na-fila'].includes(d.mescla?.estado?.status);
     clearTimeout(timer);
     if (ocupado && $('#tela-atualizacao').classList.contains('ativa')) timer = setTimeout(carregar, 1500);
@@ -2243,6 +2238,13 @@ const AT = (() => {
   async function carregar() {
     try { d = await chamar('/api/atualizacao'); desenhar(); } catch (e) { msg(e.message, 'erro'); }
   }
+
+  const btnMcp = $('#mcp-copiar');
+  if (btnMcp) btnMcp.onclick = async () => {
+    const comando = 'node mcp/volktra-mcp.mjs';
+    try { await navigator.clipboard.writeText(comando); msg('Comando do MCP copiado: ' + comando, 'ok'); }
+    catch { msg('Comando do MCP: ' + comando, 'ok'); }
+  };
 
   $('#at-verificar').onclick = async () => {
     const b = $('#at-verificar'); b.disabled = true; msg('Procurando…');
@@ -2276,7 +2278,7 @@ const AT = (() => {
   };
   $('#at-mesclar').onclick = async () => {
     try { d = await chamar('/api/atualizacao/mesclar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo: typeof MODELO !== 'undefined' ? MODELO : '' }) }); desenhar(); }
-    catch (e) { alert(e.message); }
+    catch (e) { aviso(e.message); }
   };
   $('#at-mesclar-parar').onclick = async () => { try { d = await chamar('/api/atualizacao/mesclar/cancelar', { method: 'POST' }); desenhar(); } catch {} };
 
@@ -2288,14 +2290,13 @@ const AT = (() => {
 
 /* ================= CORTES EM PÉ DE VÍDEO ANIMADO (interface\animado-rotas.mjs, motor\cortes-animado.mjs) ================= */
 // Escolhe um vídeo animado deitado já pronto → projeto de cortes (pedido tipo "cortes" + "animado") → tela "Pedido salvo" com
-// "Editar agora": o Claude escolhe os trechos e o motor desenha cada um de novo em pé.
+// "Editar agora": o agente escolhe os trechos e o motor desenha cada um de novo em pé.
 const CA = (() => {
   const form = $('#ca-form');
   let lista = [], escolhido = null, previaUrl = null;
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const faltando = () => (escolhido ? null : 'Escolha o vídeo animado (passo 1).');
   const botao = () => prepararBotao(form, faltando)();
-  queueMicrotask(() => { try { botao(); } catch {} });
   function desenhar() {
     const g = $('#ca-grade');
     if (!lista.length) { g.innerHTML = '<p class="dica">Nenhum vídeo animado deitado pronto ainda. Faça um em "Vídeo animado" com a proporção horizontal (YouTube) e volte aqui.</p>'; return; }
@@ -2314,7 +2315,7 @@ const CA = (() => {
   function mostrarModo() {
     const mm = modo() === 'melhores';
     $('#ca-melhores').classList.toggle('escondido', !mm); $('#ca-separados').classList.toggle('escondido', mm);
-    $('#ca-modo-dica').textContent = mm ? 'O Claude pega os trechos mais fortes do vídeo inteiro e junta num Short só, com um whoosh em cada emenda.' : 'Cada momento bom do vídeo vira um Short.';
+    $('#ca-modo-dica').textContent = mm ? 'O agente pega os trechos mais fortes do vídeo inteiro e junta num Short só, com um whoosh em cada emenda.' : 'Cada momento bom do vídeo vira um Short.';
   }
   $('#ca-modo').addEventListener('click', () => setTimeout(mostrarModo));
   $('#ca-zoom').oninput = () => { $('#ca-zoom-txt').textContent = String(+$('#ca-zoom').value).replace('.', ',') + '×'; };

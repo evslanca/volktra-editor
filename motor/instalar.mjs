@@ -68,6 +68,7 @@ for (const [arq, nome] of [['ariblk.ttf', 'Arial Black'], ['impact.ttf', 'Impact
   const origem = path.join(WIN_FONTES, arq);
   if (fs.existsSync(origem)) { fs.copyFileSync(origem, destino); ok(`${nome} copiada do Windows`); }
   else if (arq === FONTE_PADRAO) falha(`Falta a fonte ${nome} (${arq}), que é a padrão da legenda. Ela vem com o Windows: confira C:\\Windows\\Fonts.`);
+  else if (arq === 'ariblk.ttf') aviso('Sem a Arial Black (só existe no Windows): a legenda usa a Montserrat 900 da biblioteca.');
   else aviso(`Falta a fonte ${nome} (${arq}). Não é obrigatória.`);
 }
 const doKit = sincronizarFontes(); // Kit Premium instalado: as fontes dele vão para fontes\\
@@ -94,8 +95,8 @@ else {
   }
 }
 
-// ------------------------------------------------------------------ 6. Assistente de IA (é ele quem monta a edição)
-etapa('6. Assistente de IA');
+// ------------------------------------------------------------------ 6. Claude Code (é ele quem monta a edição)
+etapa('6. Agente editor-chefe (Muse padrão)');
 // o instalador oficial às vezes não põe %USERPROFILE%\.local\bin no PATH do Windows: aí o claude fica instalado mas
 // "não é reconhecido como comando". Acrescenta a pasta no PATH do usuário (de vez, sem precisar de administrador).
 if (process.platform === 'win32' && PASTA_CLAUDE && fs.existsSync(path.join(PASTA_CLAUDE, 'claude.exe'))) {
@@ -117,16 +118,25 @@ if (process.platform === 'win32' && PASTA_CLAUDE && fs.existsSync(path.join(PAST
   if (saida.endsWith('OK')) ok('Pasta do Claude Code acrescentada ao PATH do Windows (o comando "claude" passa a funcionar em qualquer terminal novo)');
   else if (!saida.endsWith('JA')) aviso(`Não consegui pôr a pasta do Claude Code no PATH do Windows. Se o comando "claude" não for reconhecido, acrescente ${PASTA_CLAUDE} ao PATH do usuário.`);
 }
-// assistente de IA: --ia <claude|codex|antigravity|gemini> (o instalador pergunta) passa a valer no programa
+ok('Muse (padrão): pedidos entram na fila local projetos\\fila-muse e ele monta a edição');
+// assistente de IA opcional: --ia <claude|codex|antigravity|gemini> (o instalador pergunta) passa a valer no programa;
+// sem --ia, nada muda (o Muse continua o padrão)
 {
-  const { IAS, adaptador, versaoIA, escolha, salvarEscolha } = await import('../interface/ias.mjs');
+  const { IAS, adaptador, versaoIA, salvarEscolha } = await import('../interface/ias.mjs');
   const i = process.argv.indexOf('--ia'), pedida = i > 0 ? String(process.argv[i + 1] || '') : '';
-  if (pedida && IAS.includes(pedida)) salvarEscolha({ ia: pedida });
-  const ia = escolha().ia;
+  if (pedida && IAS.includes(pedida)) {
+    salvarEscolha({ ia: pedida });
+    try {
+      const pasta = path.join(RAIZ, 'projetos');
+      fs.mkdirSync(pasta, { recursive: true });
+      fs.writeFileSync(path.join(pasta, 'agente-escolha.json'), JSON.stringify({ agente: pedida }, null, 1), 'utf8');
+    } catch { }
+  }
   for (const id of IAS) {
     const v = versaoIA(id), A = adaptador(id);
-    if (v.ok) ok(`${A.nome} ${v.versao}${id === ia ? '  ← IA escolhida' : ''}`);
-    else if (id === ia) aviso(`${A.nome} (a IA escolhida) não foi encontrado. Sem ele dá para usar a interface e o aprimorador de voz, mas não editar os vídeos. Rode o instalador de novo e escolha uma IA.`);
+    if (v.ok) ok(`${A.nome} ${v.versao}${id === pedida ? '  ← agente escolhido' : ' (opcional, no menu lateral)'}`);
+    else if (id === pedida) aviso(`${A.nome} (o agente escolhido) não foi encontrado. Rode o instalador de novo e escolha ele, ou volte para o Muse no menu lateral.`);
+    else aviso(`${A.nome} não encontrado (opcional: só precisa se for trocar o agente no menu lateral).`);
   }
 }
 

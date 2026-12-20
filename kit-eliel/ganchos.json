@@ -1,0 +1,281 @@
+{
+  "chamadas_finais": [
+    {
+      "canal": "youtube",
+      "id": "cta-yt-01",
+      "texto": "Se essa palavra falou com você, se inscreve no canal e ativa o sininho para não perder a próxima."
+    },
+    {
+      "canal": "youtube",
+      "id": "cta-yt-02",
+      "texto": "Comenta aqui embaixo o que você achou de ___ e compartilha com quem precisa ouvir."
+    },
+    {
+      "canal": "youtube",
+      "id": "cta-yt-03",
+      "texto": "O vídeo completo está no canal: corre lá e assiste até o fim."
+    },
+    {
+      "canal": "youtube",
+      "id": "cta-yt-04",
+      "texto": "Deixa seu pedido de oração nos comentários que a gente lê um por um."
+    },
+    {
+      "canal": "youtube",
+      "id": "cta-yt-05",
+      "texto": "Gostou? Deixa o like e manda esse vídeo para um amigo hoje."
+    },
+    {
+      "canal": "youtube",
+      "id": "cta-yt-06",
+      "texto": "Amanhã tem mais: se inscreve e volta aqui no mesmo horário."
+    },
+    {
+      "canal": "instagram",
+      "id": "cta-ig-01",
+      "texto": "Salva esse post para rever depois e manda para quem ama ___."
+    },
+    {
+      "canal": "instagram",
+      "id": "cta-ig-02",
+      "texto": "Segue a gente para ver o próximo ___ saindo da impressora."
+    },
+    {
+      "canal": "instagram",
+      "id": "cta-ig-03",
+      "texto": "Comenta ___ aqui embaixo que a gente responde todo mundo."
+    },
+    {
+      "canal": "instagram",
+      "id": "cta-ig-04",
+      "texto": "Marca nos comentários aquela pessoa que ia amar ganhar um desses."
+    },
+    {
+      "canal": "instagram",
+      "id": "cta-ig-05",
+      "texto": "Quer ver mais bastidores? Fica de olho nos stories de hoje."
+    },
+    {
+      "canal": "whatsapp-direct",
+      "id": "cta-wa-01",
+      "texto": "Quer um ___ do seu jeito? Chama no Direct que a gente conversa sobre a sua ideia."
+    },
+    {
+      "canal": "whatsapp-direct",
+      "id": "cta-wa-02",
+      "texto": "Para encomendar, é só chamar no WhatsApp pelo link da bio. A gente te atende por lá."
+    },
+    {
+      "canal": "whatsapp-direct",
+      "id": "cta-wa-03",
+      "texto": "Ficou com alguma dúvida sobre ___? Manda mensagem no Direct que a gente explica tudo."
+    },
+    {
+      "canal": "whatsapp-direct",
+      "id": "cta-wa-04",
+      "texto": "As encomendas de ___ estão abertas: chama no WhatsApp e garante a sua vaga na fila."
+    },
+    {
+      "canal": "whatsapp-direct",
+      "id": "cta-wa-05",
+      "texto": "Quer presentear alguém com ___? Fala com a gente no Direct e a gente monta junto com você."
+    }
+  ],
+  "descricao": "Ganchos de abertura e chamadas finais originais, adaptáveis. Substitua ___ pelo tema, produto ou público. Sem preço em CTA de venda: convide para Direct/WhatsApp.",
+  "ganchos": [
+    {
+      "categoria": "curiosidade",
+      "id": "cur-01",
+      "texto": "Você sabia que ___ esconde um detalhe que quase ninguém percebe?",
+      "uso": "Abrir revelando o detalhe só depois dos 3 primeiros segundos."
+    },
+    {
+      "categoria": "curiosidade",
+      "id": "cur-02",
+      "texto": "O que acontece quando você mistura ___ com ___? Eu testei.",
+      "uso": "Teste ou experimento com resultado visual rápido."
+    },
+    {
+      "categoria": "curiosidade",
+      "id": "cur-03",
+      "texto": "Três coisas sobre ___ que eu só descobri depois de ___ anos.",
+      "uso": "Lista curta; prometa a terceira como a mais forte."
+    },
+    {
+      "categoria": "curiosidade",
+      "id": "cur-04",
+      "texto": "Olha de perto: esse ___ não é o que parece à primeira vista.",
+      "uso": "Zoom ou close nos primeiros frames."
+    },
+    {
+      "categoria": "dor",
+      "id": "dor-01",
+      "texto": "Cansado de ___ e nunca ver resultado? O problema pode ser outro.",
+      "uso": "Nomear a dor sem culpar quem assiste."
+    },
+    {
+      "categoria": "dor",
+      "id": "dor-02",
+      "texto": "Se ___ já te fez perder tempo e dinheiro, fica até o fim.",
+      "uso": "Vídeo de solução prática passo a passo."
+    },
+    {
+      "categoria": "dor",
+      "id": "dor-03",
+      "texto": "Você faz tudo certo em ___, mas continua travado? Escuta isso.",
+      "uso": "Quebrar a crença de que esforço sozinho resolve."
+    },
+    {
+      "categoria": "dor",
+      "id": "dor-04",
+      "texto": "A parte mais difícil de ___ não é o que todo mundo fala.",
+      "uso": "Reenquadrar a dificuldade real."
+    },
+    {
+      "categoria": "promessa",
+      "id": "pro-01",
+      "texto": "Em menos de um minuto você vai entender ___ de um jeito simples.",
+      "uso": "Explicativo curto; cumpra o tempo prometido."
+    },
+    {
+      "categoria": "promessa",
+      "id": "pro-02",
+      "texto": "Hoje eu te mostro como ___ sem gastar com ___ desnecessário.",
+      "uso": "Promessa de economia sem inventar valor."
+    },
+    {
+      "categoria": "promessa",
+      "id": "pro-03",
+      "texto": "Salva esse vídeo: ___ explicado em ___ passos que funcionam.",
+      "uso": "Conteúdo salvável; numere os passos na tela."
+    },
+    {
+      "categoria": "promessa",
+      "id": "pro-04",
+      "texto": "No final você vai saber exatamente o que fazer com ___.",
+      "uso": "Fechar com um próximo passo único e claro."
+    },
+    {
+      "categoria": "erro-comum",
+      "id": "err-01",
+      "texto": "Pare de fazer ___ desse jeito: é o erro que mais atrasa ___.",
+      "uso": "Mostrar o erro na tela antes da correção."
+    },
+    {
+      "categoria": "erro-comum",
+      "id": "err-02",
+      "texto": "Quase todo mundo erra em ___ logo no começo. Você também?",
+      "uso": "Pergunta direta para gerar comentário."
+    },
+    {
+      "categoria": "erro-comum",
+      "id": "err-03",
+      "texto": "Esse detalhe pequeno em ___ estraga o resultado inteiro.",
+      "uso": "Close no detalhe; correção em seguida."
+    },
+    {
+      "categoria": "bastidores",
+      "id": "bas-01",
+      "texto": "Vem ver como ___ nasce aqui, do zero até ficar pronto.",
+      "uso": "Processo em cortes rápidos com som ambiente."
+    },
+    {
+      "categoria": "bastidores",
+      "id": "bas-02",
+      "texto": "Ninguém mostra essa parte de ___, mas é aqui que tudo acontece.",
+      "uso": "Bastidor real, sem encenação exagerada."
+    },
+    {
+      "categoria": "bastidores",
+      "id": "bas-03",
+      "texto": "Hoje deu errado em ___. Olha como a gente resolveu.",
+      "uso": "Erro real gera confiança; mostrar a solução."
+    },
+    {
+      "categoria": "fe-gospel",
+      "id": "fe-01",
+      "texto": "Se o seu coração está cansado hoje, escuta essa palavra sobre ___.",
+      "uso": "Tom acolhedor; versículo ou louvor logo após."
+    },
+    {
+      "categoria": "fe-gospel",
+      "id": "fe-02",
+      "texto": "Deus não se esqueceu de você. Essa canção sobre ___ é a prova.",
+      "uso": "Short motivacional com música em destaque."
+    },
+    {
+      "categoria": "fe-gospel",
+      "id": "fe-03",
+      "texto": "Antes de desistir de ___, ouve isso até o fim.",
+      "uso": "Mensagem curta de perseverança."
+    },
+    {
+      "categoria": "fe-gospel",
+      "id": "fe-04",
+      "texto": "Uma oração rápida por quem está enfrentando ___ agora.",
+      "uso": "Convidar a comentar o pedido de oração."
+    },
+    {
+      "categoria": "vendas-lacolmeia",
+      "id": "lac-01",
+      "texto": "Esse ___ saiu da impressora hoje e já tem dono esperando. Olha o acabamento.",
+      "uso": "Mostrar peça real girando; sem preço na legenda."
+    },
+    {
+      "categoria": "vendas-lacolmeia",
+      "id": "lac-02",
+      "texto": "Procurando um presente diferente de ___? A gente faz do seu jeito.",
+      "uso": "Personalização como argumento principal."
+    },
+    {
+      "categoria": "vendas-lacolmeia",
+      "id": "lac-03",
+      "texto": "Do desenho na tela ao ___ na sua mão: olha essa transformação.",
+      "uso": "Antes/depois do processo de impressão 3D."
+    },
+    {
+      "categoria": "vendas-lacolmeia",
+      "id": "lac-04",
+      "texto": "Estoque parado aqui vira presente aí: esse ___ está pronto para sair.",
+      "uso": "Girar estoque de bonecos com urgência leve, sem preço."
+    },
+    {
+      "categoria": "natal-sazonal",
+      "id": "nat-01",
+      "texto": "Faltam poucos dias para o Natal: ainda dá tempo de garantir o seu ___?",
+      "uso": "Sazonal com prazo real de produção/entrega local."
+    },
+    {
+      "categoria": "natal-sazonal",
+      "id": "nat-02",
+      "texto": "A árvore fica completa com ___ feito à mão, um por um.",
+      "uso": "Clima natalino, música temática, peça em close."
+    },
+    {
+      "categoria": "quiz",
+      "id": "qui-01",
+      "texto": "Você acerta? Quantos ___ cabem em ___? Responde antes do fim.",
+      "uso": "Pausa para resposta; revelar só no final."
+    },
+    {
+      "categoria": "quiz",
+      "id": "qui-02",
+      "texto": "Verdadeiro ou falso: ___ . Comenta sua resposta agora.",
+      "uso": "Comentário como participação; fixar a resposta depois."
+    },
+    {
+      "categoria": "polemica-leve",
+      "id": "pol-01",
+      "texto": "Vou falar o que ninguém fala sobre ___ — e você pode discordar.",
+      "uso": "Opinião leve e respeitosa; convidar ao debate."
+    },
+    {
+      "categoria": "polemica-leve",
+      "id": "pol-02",
+      "texto": "___ caro nem sempre é melhor. Concorda ou discorda?",
+      "uso": "Comparar qualidade sem atacar concorrente."
+    }
+  ],
+  "idioma": "pt-BR",
+  "versao": "1.0.0"
+}

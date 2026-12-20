@@ -20,6 +20,9 @@ import { carregarPremium } from './premium.mjs';
 
 export const TEMAS = {
   classico:        { nome: 'Clássico',         estilo: 'cor',     cor: '#FFFFFF', destaque: '#FFE500', contorno: '#000000' },
+  eliel:           { nome: 'Eliel (sem caixa)', estilo: 'cor',    cor: '#FFFFFF', destaque: '#FFE500', contorno: '#000000' },
+  lacolmeia:       { nome: 'LaColmeia',         estilo: 'cor',    cor: '#FFFFFF', destaque: '#22F23C', contorno: '#000000' },
+  gospel:          { nome: 'Gospel',            estilo: 'cor',    cor: '#FFFFFF', destaque: '#FFC400', contorno: '#000000' },
 };
 // os outros temas prontos vêm do KIT PREMIUM (premium\temas.mjs); na tela, o usuário também escolhe as cores à mão
 const KIT = await carregarPremium('temas.mjs');

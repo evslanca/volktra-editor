@@ -195,7 +195,6 @@ const ED = (() => {
     const n = hist.length;
     $e('#ed-status').textContent = n ? `${n} alteração(ões) não aplicada(s)${S.cortes.length ? ` · ${S.cortes.length} corte(s)` : ''}` : 'Sem alterações';
     $e('#ed-aplicar').disabled = !n || E.job?.rodando; $e('#ed-descartar').disabled = !n;
-    $e('#ed-aplicar').title = E.job?.rodando ? 'Espere terminar o que está rodando.' : n ? '' : 'Faça alguma alteração primeiro.';
   }
   function tudo(comPainel = true) { cacheBlocos = null; linhaDoTempo(); if (comPainel) painel(); else if (S.sel?.tipo !== 'carimbo') painel(); rodape(); }
 
@@ -207,7 +206,7 @@ const ED = (() => {
     linhaDoTempo();
   }
   function cortar() {
-    if (!S.marca || !(S.marca[1] > S.marca[0] + 0.1)) { alert('Marque o começo (I) e o fim (O) do trecho que quer cortar.'); return; }
+    if (!S.marca || !(S.marca[1] > S.marca[0] + 0.1)) { aviso('Marque o começo (I) e o fim (O) do trecho que quer cortar.'); return; }
     guardar(); S.cortes.push([S.marca[0], S.marca[1]]); S.cortes.sort((a, b) => a[0] - b[0]); S.marca = null; S.sel = null; tudo();
   }
   function apagarSel() {
@@ -227,7 +226,7 @@ const ED = (() => {
     v().pause(); v().removeAttribute('src'); v().dataset.src = ''; v().load();
     await new Promise((ok) => setTimeout(ok, 400));
     const r = await fetch(`/api/projetos/${id}/editor/aplicar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-    const d = await r.json(); if (!r.ok) return alert(d.erro);
+    const d = await r.json(); if (!r.ok) return aviso(d.erro);
     E.job = d; hist = []; acompanhar();
   }
   async function acompanhar() {

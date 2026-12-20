@@ -21,7 +21,7 @@
 //   pausas:   manter | encurtar (pausa máx. 0,45 s) | curtas (máx. 0,25 s) — corta as pausas longas
 //   aparar:   true (padrão) = tira o silêncio do começo e do fim (sobra 0,15 s / 0,3 s)
 //   graves, presenca, brilho: -6..+6 dB extra por cima do estilo (opcional)
-//   Volume final sempre em -14 LUFS (padrão do projeto), pico máximo -1,5 dB, com fade curto nas pontas.
+//   Volume final por destino: instagram/tiktok/kwai = -18 LUFS, youtube = -14 LUFS (ajustes.destino ou ajustes.lufs).
 //   Automático: se a gravação estourou (clipping), o adeclip conserta antes de tudo.
 //   Com pausas cortadas, sai também original_cortado.mp3 (o original com os mesmos cortes, para comparar).
 import fs from 'node:fs';
@@ -36,7 +36,8 @@ const RAIZ = path.resolve(AQUI, '..');
 const MODELOS = path.join(AQUI, 'modelos');
 const MODELO_RUIDO = 'voz-std.rnnn';
 const SR = 48000;
-const LUFS = -14;
+const lufsDe = (ajustes = {}) => Number.isFinite(+ajustes.lufs) && ajustes.lufs != null ? Math.max(-24, Math.min(-8, +ajustes.lufs))
+  : ['instagram', 'tiktok', 'kwai'].includes(String(ajustes.destino || '').toLowerCase()) ? -18 : -14;
 export const EXT_AUDIO = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus', '.flac'];
 
 const db = (x) => Math.pow(10, x / 20); // dB → linear (o acompressor usa linear)
@@ -342,6 +343,7 @@ function montarFiltro(aj, preGanho, final) {
 // ---------- principal ----------
 // pasta: caminho da pasta voz-<nome>; original: nome do arquivo dentro dela
 export async function aprimorarVoz(pasta, original, ajustes = {}) {
+  const LUFS = lufsDe(ajustes);
   const aj = normalizarAjustes(ajustes);
   const entradaOriginal = path.join(pasta, original);
   if (!fs.existsSync(entradaOriginal)) throw new Error(`Não achei ${original} na pasta.`);
@@ -450,7 +452,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!original) { console.log('Nenhum áudio na pasta.'); process.exit(1); }
   const ajustes = { ...(info.ultimo?.ajustes || {}) };
   if (arg('estilo') && arg('ambiente') === undefined) delete ajustes.ambiente; // trocou o estilo: usa o ambiente dele
-  for (const k of ['ruido', 'estalos', 'estilo', 'ambiente', 'tom', 'velocidade', 'pausas', 'aparar', 'graves', 'presenca', 'brilho']) if (arg(k) !== undefined) ajustes[k] = arg(k);
+  for (const k of ['ruido', 'estalos', 'estilo', 'ambiente', 'tom', 'velocidade', 'pausas', 'aparar', 'graves', 'presenca', 'brilho', 'destino', 'lufs']) if (arg(k) !== undefined) ajustes[k] = arg(k);
   console.log(`Aprimorando ${original}…`);
   aprimorarVoz(pasta, original, ajustes).then((r) => {
     console.log(`Pronto em ${r.segundos}s → ${path.join(nomePasta, 'voz_aprimorada.mp3')}`);

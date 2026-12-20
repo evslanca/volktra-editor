@@ -1,0 +1,330 @@
+{
+  "descricao": "17 estilos prontos: combinam paleta, fontes, transição, legenda, filtro, fundo e música. IDs de paleta/transição/legenda/filtro/fonte conferem com src/ e data/. Música sempre de biblioteca livre/licenciada.",
+  "idioma": "pt-BR",
+  "versao": "2.0.0",
+  "estilos": [
+    {
+      "id": "gospel",
+      "nome": "Gospel",
+      "area": "gospel",
+      "paleta": "gospel-dourado",
+      "fonte_titulo": "Playfair Display",
+      "fonte_legenda": "Nunito",
+      "transicao": "flash",
+      "legenda": "palavra-gigante",
+      "filtro": "dourado",
+      "fundo": "particulas",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "16:9"
+      ],
+      "musica": "Piano/louvor instrumental calmo de biblioteca livre, -18 LUFS sob a voz",
+      "ritmo": "Cortes a cada 3-5s acompanhando a frase",
+      "uso": "Shorts motivacionais e louvor com palavra gigante dourada."
+    },
+    {
+      "id": "igreja",
+      "nome": "Igreja / Culto",
+      "area": "igreja",
+      "paleta": "igreja-azul",
+      "fonte_titulo": "Cinzel",
+      "fonte_legenda": "Inter",
+      "transicao": "circulo",
+      "legenda": "serifa-elegante",
+      "filtro": "suave",
+      "fundo": "ondas",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "16:9"
+      ],
+      "musica": "Louvor congregacional instrumental de biblioteca livre, baixo sob a fala",
+      "ritmo": "Cortes no fim de cada frase da mensagem",
+      "uso": "Convite de culto, trecho de pregação e avisos da igreja."
+    },
+    {
+      "id": "vendas-lacolmeia",
+      "nome": "Vendas LaColmeia",
+      "area": "loja-3d",
+      "paleta": "lacolmeia-favo",
+      "fonte_titulo": "Montserrat",
+      "fonte_legenda": "Poppins",
+      "transicao": "zoom",
+      "legenda": "caixa-colorida",
+      "filtro": "vivo",
+      "fundo": "favo",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "4:5"
+      ],
+      "musica": "Trilha animada de biblioteca livre, energia média, diferente a cada peça",
+      "ritmo": "Cortes a cada 1,5-2,5s; produto em movimento sempre",
+      "uso": "Boneco/produto 3D em close, sem preço: chama no Direct/WhatsApp."
+    },
+    {
+      "id": "natal",
+      "nome": "Natal / Fim de Ano",
+      "area": "loja-3d",
+      "paleta": "natal",
+      "fonte_titulo": "Playfair Display",
+      "fonte_legenda": "Nunito",
+      "transicao": "luz-varredura",
+      "legenda": "emoji",
+      "filtro": "quente",
+      "fundo": "particulas",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "4:5"
+      ],
+      "musica": "Tema natalino instrumental de biblioteca livre (só na época)",
+      "ritmo": "Cortes suaves com brilho; urgência só perto do prazo real",
+      "uso": "Campanha sazonal com prazo de encomenda/retirada."
+    },
+    {
+      "id": "explicativo",
+      "nome": "Explicativo",
+      "area": "explicativo",
+      "paleta": "explicativo-limpo",
+      "fonte_titulo": "Montserrat",
+      "fonte_legenda": "Inter",
+      "transicao": "deslize-esquerda",
+      "legenda": "karaoke",
+      "filtro": "nenhum",
+      "fundo": "grade",
+      "formato": "16:9",
+      "formatos_alternativos": [
+        "9:16"
+      ],
+      "musica": "Fundo neutro baixo de biblioteca livre, quase inaudível sob a narração",
+      "ritmo": "Um passo por cena; pausa de 0,5s antes do próximo passo",
+      "uso": "Tutorial e passo a passo com palavra-chave destacada."
+    },
+    {
+      "id": "quiz",
+      "nome": "Quiz",
+      "area": "quiz",
+      "paleta": "quiz",
+      "fonte_titulo": "Fredoka",
+      "fonte_legenda": "Montserrat",
+      "transicao": "quique",
+      "legenda": "caixa-colorida",
+      "filtro": "vivo",
+      "fundo": "particulas",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "16:9"
+      ],
+      "musica": "Loop de tensão leve de biblioteca livre + tick de contagem",
+      "ritmo": "Pergunta 2s, pausa para responder, resposta comemorada no fim",
+      "uso": "Pergunta, verdadeiro ou falso e 'qual você prefere'."
+    },
+    {
+      "id": "neon",
+      "nome": "Neon",
+      "area": "games",
+      "paleta": "neon",
+      "fonte_titulo": "Space Grotesk",
+      "fonte_legenda": "Inter",
+      "transicao": "glitch",
+      "legenda": "neon-brilho",
+      "filtro": "vhs",
+      "fundo": "grade",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "16:9"
+      ],
+      "musica": "Synthwave/eletrônica de biblioteca livre em volume médio",
+      "ritmo": "Cortes rápidos no beat, 1-2s por cena",
+      "uso": "Vídeo jovem de alto impacto com glow ciano/rosa."
+    },
+    {
+      "id": "tipografia3d",
+      "nome": "Tipografia 3D",
+      "area": "explicativo",
+      "paleta": "tipografia-3d",
+      "fonte_titulo": "Archivo Black",
+      "fonte_legenda": "Montserrat",
+      "transicao": "elastico",
+      "legenda": "palavra-gigante",
+      "filtro": "cinema",
+      "fundo": "anel",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "16:9"
+      ],
+      "musica": "Batida marcante de biblioteca livre sincronizada com as palavras",
+      "ritmo": "Uma palavra ou frase curta por beat",
+      "uso": "A tipografia é a legenda: letra gigante com extrusão."
+    },
+    {
+      "id": "podcast",
+      "nome": "Podcast / Corte",
+      "area": "podcast",
+      "paleta": "podcast-roxo",
+      "fonte_titulo": "Sora",
+      "fonte_legenda": "Inter",
+      "transicao": "desfoque",
+      "legenda": "canto-inferior",
+      "filtro": "cinema",
+      "fundo": "ondas",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "16:9"
+      ],
+      "musica": "Sem música sob a fala; vinheta curta de biblioteca livre na abertura",
+      "ritmo": "Corte seco na troca de ideia; zoom leve no ponto forte",
+      "uso": "Corte de conversa com nome na tela e legenda discreta."
+    },
+    {
+      "id": "saude",
+      "nome": "Saúde",
+      "area": "saude",
+      "paleta": "saude-clinica",
+      "fonte_titulo": "Plus Jakarta Sans",
+      "fonte_legenda": "Inter",
+      "transicao": "deslize-cima",
+      "legenda": "pilula",
+      "filtro": "suave",
+      "fundo": "limpo",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "4:5"
+      ],
+      "musica": "Fundo calmo de biblioteca livre, muito baixo",
+      "ritmo": "Frases curtas, um conceito por cena, sem promessa de cura",
+      "uso": "Educação em saúde com aviso de publicidade quando for anúncio."
+    },
+    {
+      "id": "direito",
+      "nome": "Direito",
+      "area": "direito",
+      "paleta": "direito-classico",
+      "fonte_titulo": "Cinzel",
+      "fonte_legenda": "Source Sans 3",
+      "transicao": "cortina",
+      "legenda": "serifa-elegante",
+      "filtro": "cinema",
+      "fundo": "limpo",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "4:5"
+      ],
+      "musica": "Piano discreto de biblioteca livre ou silêncio",
+      "ritmo": "Ritmo pausado; artigo/lei aparece como texto de apoio",
+      "uso": "Conteúdo jurídico informativo, sem captação nem promessa (OAB)."
+    },
+    {
+      "id": "games",
+      "nome": "Games",
+      "area": "games",
+      "paleta": "games-arcade",
+      "fonte_titulo": "Bungee",
+      "fonte_legenda": "Space Grotesk",
+      "transicao": "pixelizar",
+      "legenda": "maiusculas-impacto",
+      "filtro": "vivo",
+      "fundo": "grade",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "16:9"
+      ],
+      "musica": "Chiptune/eletrônica de biblioteca livre no beat do gameplay",
+      "ritmo": "Cortes no beat; replay do lance em câmera lenta",
+      "uso": "Gameplay, ranking e desafio com placar na tela."
+    },
+    {
+      "id": "primire",
+      "nome": "Primire",
+      "area": "primire",
+      "paleta": "primire",
+      "fonte_titulo": "Cormorant Garamond",
+      "fonte_legenda": "Nunito",
+      "transicao": "desfoque",
+      "legenda": "sombra-suave",
+      "filtro": "quente",
+      "fundo": "limpo",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "4:5"
+      ],
+      "musica": "Acústico acolhedor de biblioteca livre, baixo",
+      "ritmo": "Cortes lentos, respiro entre frases",
+      "uso": "Apresentação Primire acolhedora, sem promessa de resultado."
+    },
+    {
+      "id": "minimalista-claro",
+      "nome": "Minimalista Claro",
+      "area": "explicativo",
+      "paleta": "claro-minimal",
+      "fonte_titulo": "Inter",
+      "fonte_legenda": "Inter",
+      "transicao": "corte",
+      "legenda": "destaque-cor",
+      "filtro": "nenhum",
+      "fundo": "limpo",
+      "formato": "4:5",
+      "formatos_alternativos": [
+        "9:16"
+      ],
+      "musica": "Silêncio ou fundo mínimo de biblioteca livre",
+      "ritmo": "Texto entra linha a linha; muito espaço em branco",
+      "uso": "Carrossel e vídeo de texto longo legível."
+    },
+    {
+      "id": "escuro-premium",
+      "nome": "Escuro Premium",
+      "area": "loja-3d",
+      "paleta": "escuro-premium",
+      "fonte_titulo": "Cinzel",
+      "fonte_legenda": "Manrope",
+      "transicao": "flash",
+      "legenda": "sombra-suave",
+      "filtro": "cinema",
+      "fundo": "particulas",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "16:9"
+      ],
+      "musica": "Piano/cordas elegantes de biblioteca livre",
+      "ritmo": "Cortes lentos com zoom Ken Burns no produto",
+      "uso": "Produto premium e depoimento elegante."
+    },
+    {
+      "id": "documentario",
+      "nome": "Documentário / Depoimento",
+      "area": "igreja",
+      "paleta": "documentario-sepia",
+      "fonte_titulo": "EB Garamond",
+      "fonte_legenda": "Lora",
+      "transicao": "filme-queimado",
+      "legenda": "canto-inferior",
+      "filtro": "vintage",
+      "fundo": "limpo",
+      "formato": "16:9",
+      "formatos_alternativos": [
+        "9:16"
+      ],
+      "musica": "Cordas/piano emotivos de biblioteca livre, baixos",
+      "ritmo": "Planos longos; corte só na virada da história",
+      "uso": "História real e testemunho com clima de arquivo."
+    },
+    {
+      "id": "infantil",
+      "nome": "Infantil / Família",
+      "area": "quiz",
+      "paleta": "infantil",
+      "fonte_titulo": "Baloo 2",
+      "fonte_legenda": "Nunito",
+      "transicao": "quique",
+      "legenda": "emoji",
+      "filtro": "vivo",
+      "fundo": "favo",
+      "formato": "9:16",
+      "formatos_alternativos": [
+        "4:5"
+      ],
+      "musica": "Melodia alegre de biblioteca livre, sem exagero",
+      "ritmo": "Cortes animados com figurinha a cada ideia",
+      "uso": "Conteúdo para família e criança, letras grandes e redondas."
+    }
+  ]
+}

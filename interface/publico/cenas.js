@@ -76,7 +76,7 @@ const CE = (() => {
     c.dur = nova; empurrar(i, delta); desloca(a.fim, delta);
   }
   function apagar(i) {
-    if (S.cenas.length <= 1) return alert('O vídeo precisa de pelo menos uma cena.');
+    if (S.cenas.length <= 1) return aviso('O vídeo precisa de pelo menos uma cena.');
     guardar();
     const T = tempos(), a = T[i];
     if (narrado()) { // a vizinha ocupa o tempo dela (a fala continua no lugar)
@@ -92,7 +92,7 @@ const CE = (() => {
   /** duplica a cena (sem narração) ou DIVIDE em duas metades (com narração, para a fala continuar no lugar); modelo = cena nova */
   function inserirDepois(i, modelo = null) {
     const T = tempos(), a = T[i], c = S.cenas[i];
-    if (narrado() && a.fim - a.ini < 1.2) return alert('Esta cena é curta demais para dividir (cada parte precisa de pelo menos 0,6 s). Aumente a duração dela antes.');
+    if (narrado() && a.fim - a.ini < 1.2) return aviso('Esta cena é curta demais para dividir (cada parte precisa de pelo menos 0,6 s). Aumente a duração dela antes.');
     guardar();
     const nova = { ...(modelo ? copia(modelo) : copia(c)), _id: novoId() };
     if (narrado()) {
@@ -211,8 +211,8 @@ const CE = (() => {
     $c('#ce-apagar').onclick = () => apagar(i);
     p.querySelectorAll('[data-novo]').forEach((b) => (b.onclick = () => inserirDepois(i, MODELOS[b.dataset.novo])));
     $c('#ce-json-ok').onclick = () => {
-      let o; try { o = JSON.parse($c('#ce-json').value); } catch (e) { return alert('O JSON tem um erro: ' + e.message); }
-      if (!o || typeof o !== 'object' || !o.tipo) return alert('A cena precisa ter "tipo".');
+      let o; try { o = JSON.parse($c('#ce-json').value); } catch (e) { return aviso('O JSON tem um erro: ' + e.message); }
+      if (!o || typeof o !== 'object' || !o.tipo) return aviso('A cena precisa ter "tipo".');
       guardar(); S.cenas[i] = { ...o, _id: c._id }; mudou(true);
     };
     p.querySelectorAll('input, textarea').forEach((el) => el.addEventListener('keydown', (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && el.tagName === 'INPUT')) { e.preventDefault(); el.blur(); } e.stopPropagation(); }));
@@ -220,7 +220,6 @@ const CE = (() => {
   function rodape() {
     const n = hist.length, j = E.job;
     $c('#ce-aplicar').disabled = !n || !!j?.rodando; $c('#ce-descartar').disabled = !n;
-    $c('#ce-aplicar').title = j?.rodando ? 'Espere terminar o que está rodando.' : n ? '' : 'Mude alguma cena primeiro.';
     if (j?.rodando) return;
     $c('#ce-status').textContent = n ? `${n} alteração(ões) não aplicada(s)` : 'Sem alterações';
     const e = $c('#ce-estimativa');
@@ -268,13 +267,13 @@ const CE = (() => {
   }
   async function previa() {
     const de = S.sel != null ? +tempos()[S.sel].ini.toFixed(2) : +(v().currentTime || 0).toFixed(2);
-    try { E.job = await postar('previa', { de }); acompanhar(); } catch (e) { alert(e.message); }
+    try { E.job = await postar('previa', { de }); acompanhar(); } catch (e) { aviso(e.message); }
   }
   async function aplicar() {
     const tempo = est ? (est.segundos >= 90 ? `~${Math.round(est.segundos / 60)} min` : `~${est.segundos} s`) : '';
     if (!confirm(`Aplicar as mudanças e gerar o vídeo de novo?\n\nRoda no seu computador, sem o Claude.${est ? `\nVai desenhar ${est.faltam} de ${est.pedacos} pedaços de 5 s (o resto é aproveitado) · ${tempo}.` : ''}\nO vídeo pronto atual só é trocado no fim.`)) return;
     voltarAoVideo(); v().pause(); v().removeAttribute('src'); delete v().dataset.src; v().load(); // o Windows não deixa trocar um arquivo aberto
-    try { E.job = await postar('aplicar'); hist = []; acompanhar(); } catch (e) { alert(e.message); if (E.video) v().src = E.video; }
+    try { E.job = await postar('aplicar'); hist = []; acompanhar(); } catch (e) { aviso(e.message); if (E.video) v().src = E.video; }
   }
   function status(html) { $c('#ce-status').innerHTML = html; }
   async function acompanhar() {

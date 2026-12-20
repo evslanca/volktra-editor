@@ -2,7 +2,46 @@
 
 <!-- Gerado por motor\agentes.mjs a partir do CLAUDE.md e de .claude\skills\. Não edite à mão: mude lá e rode o script. -->
 
-Este projeto foi escrito para o Claude Code, mas vale igual para qualquer assistente (Codex, Antigravity, Gemini CLI...).
+Este projeto foi escrito para o Claude Code, mas vale igual para qualquer assistente (Muse, Codex, Antigravity, Gemini CLI...).
+
+<!-- eliel:inicio — regras do Eliel: o gerador (motor\agentes.mjs) preserva este bloco, não apague os marcadores -->
+## Regras que não mudam por agente
+
+- Trabalhe só dentro da pasta do VolktraEditor; comandos só com `node`
+  (scripts do motor), salvo leitura simples de arquivos.
+- Ninguém responde perguntas no meio da edição: decida, anote as dúvidas e
+  entregue no resumo final, em português do Brasil, texto simples e curto.
+- Antes de cada etapa, uma frase curta do que vai fazer (a tela mostra).
+- Confira o resultado antes de dizer que ficou pronto (skill conferir-video).
+- Nada é publicado sozinho: o vídeo sai pronto para o Eliel aprovar.
+
+## Regras do Eliel
+
+- Legenda e título sem caixa, sem borda e sem linha em volta: só texto
+  legível com sombra/contorno forte, **sempre centralizada no centro do quadro**.
+- Áudio: Instagram ~-18 LUFS (pico ≤-2 dBTP); YouTube -14 LUFS. Medir antes.
+- Nunca criança identificável em propaganda comercial.
+- Nunca preço em comentário/DM: convidar para Direct/WhatsApp sem valor.
+- Voz e música variam por projeto; nada de texto genérico.
+
+## Fila do Muse (agente padrão)
+
+Pedidos do botão "Editar agora" e das perguntas (roteiro, ideias, SEO) caem em
+`projetos/fila-muse/<id>.json` com `status: "aguardando"`, `tipo`
+(`edicao`|`pergunta`), `prompt` completo e, na edição, `projeto` e `saida`.
+Quem processa: marca `status: "processando"`, executa o prompt, confere a
+saída e grava `projetos/fila-muse/<id>.resultado.json` com
+`{ "status": "pronto" | "erro", "texto": "<resumo ou texto pedido>" }`.
+Pedido `cancelado` não se processa.
+
+## Progresso na fila do Muse
+
+Enquanto processa um pedido `edicao`, grave frases curtas de andamento em
+`projetos/fila-muse/<id>.progresso.json` no formato
+`{ "etapas": ["Reconhecendo a fala...", "Montando a legenda..."] }`
+(acrescentando, sem apagar as anteriores). A tela mostra cada frase nova
+como etapa da edição. No fim, o `<id>.resultado.json` continua obrigatório.
+<!-- eliel:fim -->
 
 ## Antes de qualquer tarefa
 1. **Leia o arquivo `CLAUDE.md` inteiro** (pasta principal). Ele é o arquivo de regras deste projeto: formato dos vídeos,

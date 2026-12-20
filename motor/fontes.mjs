@@ -14,7 +14,10 @@ import { fileURLToPath } from 'node:url';
 import { catalogoFontesKit } from './premium.mjs';
 
 export const PASTA_FONTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'fontes');
-export const FONTE_PADRAO = 'ariblk.ttf'; // Arial Black — padrão aprovado em 08/11/2026
+// Arial Black é o padrão aprovado em 08/11/2026, mas ela só existe no Windows.
+// Fora do Windows (ou sem a fonte copiada), a legenda usa a Montserrat 900 que já
+// vem na biblioteca (OFL, peso parecido) em vez de quebrar a instalação/render.
+export const FONTE_PADRAO = fs.existsSync(path.join(PASTA_FONTES, 'ariblk.ttf')) ? 'ariblk.ttf' : 'montserrat-900.ttf';
 const ARQ_CATALOGO = path.join(PASTA_FONTES, 'fontes.json');
 const EXT = ['.ttf', '.otf'];
 

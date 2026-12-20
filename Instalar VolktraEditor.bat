@@ -38,11 +38,11 @@ rem ---------------------------------------------------------------- assistente 
 echo.
 echo  [2/3] Assistente de IA (é ele que monta a edição dos vídeos)
 echo.
-echo     1 - Claude Code  (Anthropic)  - conta Claude Pro ou Max   [recomendado]
+echo     1 - Claude Code  (Anthropic)  - conta Claude Pro ou Max
 echo     2 - Codex        (OpenAI)     - conta ChatGPT
 echo     3 - Antigravity  (Google)     - conta Google
 echo     4 - Gemini CLI   (Google)     - conta Google
-echo     5 - Pular (escolho depois, no programa)
+echo     5 - Pular (fica o Muse, agente padrao do Eliel, pela fila local)
 echo.
 choice /c 12345 /n /m " Qual IA você quer usar? Digite o número: "
 set "IA="
@@ -93,7 +93,7 @@ if errorlevel 1 goto erro
 
 echo.
 echo  Pronto! Para abrir: dois cliques em "Abrir VolktraEditor.bat".
-echo  Para trocar de IA depois: no programa, menu lateral, "Assistente de IA"
+echo  Para trocar de agente depois: no programa, menu lateral, "Agente editor-chefe"
 echo  (a IA nova precisa estar instalada: rode este instalador de novo e escolha ela).
 echo.
 pause

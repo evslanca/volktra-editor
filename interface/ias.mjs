@@ -1,6 +1,8 @@
 // =====================================================================================
-// VolktraEditor — ASSISTENTES DE IA (qual IA faz o trabalho: Claude Code, Codex, Antigravity ou Gemini CLI)
-// O usuário escolhe a IA, o modelo e o esforço na tela (POST /api/claude/escolha) ou no instalador (motor\instalar.mjs --ia X).
+// VolktraEditor — ASSISTENTES DE IA por CLI (Claude Code, Codex, Antigravity ou Gemini CLI)
+// O agente editor-chefe padrão do Eliel é o Muse (fila local, interface\agente.mjs): ele NÃO passa por aqui.
+// Aqui ficam só os CLIs opcionais. O usuário escolhe agente, modelo e esforço na tela (POST /api/agente/escolha,
+// nome antigo /api/claude/escolha) ou no instalador (motor\instalar.mjs --ia X).
 // A escolha fica em projetos\claude-escolha.json (a atualização não mexe em projetos\) e vale para TUDO que o app pede à IA:
 // Editar agora, ajustes, cortes (inclusive as rodadas automáticas da live), estilos, roteiro, YouTube, mesclar atualização.
 //
@@ -109,8 +111,8 @@ const FERRAMENTAS_CLAUDE = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill',
 
 // Outras IAs não leem o CLAUDE.md nem têm a ferramenta "Skill": o pedido começa explicando onde estão as regras
 const PREAMBULO_OUTRAS = (nome) => [
-  `Você é o ${nome}, trabalhando no VolktraEditor. As regras do projeto estão no arquivo CLAUDE.md da pasta principal (escrito para o Claude Code,`,
-  'mas vale igual para você): LEIA O CLAUDE.md INTEIRO ANTES DE TUDO e siga. Onde ele ou as skills dizem "o Claude", entenda "você".',
+  `Você é o ${nome}, trabalhando no VolktraEditor. As regras do projeto estão nos arquivos AGENTS.md (regras do Eliel) e CLAUDE.md da pasta principal:`,
+  'LEIA OS DOIS INTEIROS ANTES DE TUDO e siga. Onde eles ou as skills dizem "o Claude", entenda "você".',
   'SKILLS: não existe ferramenta "Skill" para você. "Use a skill X" = leia .claude\\skills\\X\\SKILL.md (e o referencia.md da mesma pasta quando ela mandar).',
   'Arquivos de área citados no CLAUDE.md (.claude\\docs\\*.md, premium\\docs\\kit.md): leia quando for mexer naquela área.',
   'Comandos: só "node" (os scripts do motor). Não use git nem npm e não apague nada fora da pasta do projeto que está editando.',
@@ -121,6 +123,7 @@ const ADAPTADORES = {
   claude: {
     nome: 'Claude Code', curto: 'Claude', empresa: 'Anthropic', comando: 'claude', versao: [['--version']],
     conta: 'conta Claude com assinatura Pro ou Max',
+    permissao: 'ferramentas limitadas (só lê/escreve arquivos e roda node)',
     instalar: 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"',
     entrar: 'claude auth login', // Claude Code antigo (sem "auth"): só "claude", que pede para entrar ao abrir (ver comandoEntrar)
     entrarAntigo: 'claude',
@@ -168,6 +171,7 @@ const ADAPTADORES = {
   codex: {
     nome: 'Codex', curto: 'Codex', empresa: 'OpenAI', comando: 'codex', versao: [['--version']],
     conta: 'conta ChatGPT (Plus, Pro, Business...) ou chave da API da OpenAI',
+    permissao: 'sandbox workspace-write (só escreve na pasta do VolktraEditor)',
     instalar: 'npm.cmd install -g @openai/codex',
     entrar: 'codex login',
     conectado: () => rodarCurto('codex', ['login', 'status']).ok, // 0 = tem credencial guardada
@@ -207,6 +211,7 @@ const ADAPTADORES = {
   antigravity: {
     nome: 'Antigravity', curto: 'Antigravity', empresa: 'Google', comando: 'agy', versao: [['--version'], ['help']],
     conta: 'conta Google (plano do Antigravity) ou chave da API do Gemini',
+    permissao: 'ATENÇÃO: no modo agente roda com --dangerously-skip-permissions (sem pedir aprovação)',
     instalar: 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://antigravity.google/cli/install.ps1 | iex"',
     entrar: 'agy login',
     conectado: () => rodarCurto('agy', ['login', '--status']).ok, // 0 = conectado, 1 = não
@@ -250,6 +255,7 @@ const ADAPTADORES = {
   gemini: {
     nome: 'Gemini CLI', curto: 'Gemini', empresa: 'Google', comando: 'gemini', versao: [['--version']],
     conta: 'conta Google ou chave da API do Gemini',
+    permissao: 'ATENÇÃO: no modo agente roda com --approval-mode yolo (sem pedir aprovação)',
     instalar: 'npm.cmd install -g @google/gemini-cli',
     entrar: 'gemini', // não tem comando de login: abre e pede para entrar (depois /quit)
     // sem comando de status: login do Google guardado em %USERPROFILE%\.gemini\oauth_creds.json, ou chave da API no ambiente
@@ -326,6 +332,7 @@ export function escolha() {
 }
 export function salvarEscolha(d = {}) {
   const antes = escolha();
+  if (!d.ia && IAS.includes(String(d.agente || ''))) d = { ...d, ia: d.agente };
   // trocou de IA sem dizer modelo/esforço: volta para o padrão (o modelo de uma não existe na outra)
   const base = d.ia && d.ia !== antes.ia ? { ia: d.ia, modelo: '', esforco: '' } : antes;
   atual = limpar({ ...base, ...d });
@@ -333,8 +340,8 @@ export function salvarEscolha(d = {}) {
   return escolha();
 }
 /** IA, modelo e esforço que valem para um pedido: o que veio no pedido (se servir para a IA escolhida) ou, se vazio, a escolha guardada */
-export function resolver(modelo = '', esforco = '') {
-  const g = escolha();
+export function resolver(modelo = '', esforco = '', ia = '') {
+  const g = { ...escolha(), ...(IAS.includes(String(ia || '')) ? { ia } : {}) };
   // aqui só vale modelo que a IA escolhida conhece (uma tela antiga pode mandar "opus" com o Codex escolhido)
   const m = modelo && Object.hasOwn(modelosDe(g.ia), String(modelo)) ? String(modelo) : g.modelo;
   const e = esforco && Object.hasOwn(esforcosDe(g.ia), String(esforco)) ? String(esforco) : g.esforco;
@@ -344,11 +351,11 @@ export const nomeModelo = (ia, m) => String(modelosDe(ia)[m] || m || 'Padrão').
 export const nomeEsforco = (ia, e) => String(esforcosDe(ia)[e] || 'Padrão do modelo').split(' — ')[0];
 
 /** tudo que a tela precisa para os seletores (GET /api/claude) */
-export function infoIA() {
-  const g = escolha(), A = adaptador(g.ia), v = versaoIA(g.ia);
+export function infoIA(ia = '') {
+  const g = { ...escolha(), ...(IAS.includes(String(ia || '')) ? { ia } : {}) }, A = adaptador(g.ia), v = versaoIA(g.ia);
   const ias = Object.fromEntries(IAS.map((id) => { const x = ADAPTADORES[id], vi = versaoIA(id);
-    return [id, { nome: x.nome, curto: x.curto, empresa: x.empresa, instalado: vi.ok, versao: vi.versao, conta: x.conta, instalar: x.instalar, entrar: comandoEntrar(id) }]; }));
-  return { ia: g.ia, nome: A.nome, curto: A.curto, instalado: v.ok, versao: v.versao, conectado: v.ok ? conectadoIA(g.ia) : null, entrar: comandoEntrar(g.ia), modelos: modelosDe(g.ia), esforcos: esforcosDe(g.ia),
+    return [id, { nome: x.nome, curto: x.curto, empresa: x.empresa, instalado: vi.ok, versao: vi.versao, conta: x.conta, permissao: x.permissao || '', instalar: x.instalar, entrar: comandoEntrar(id) }]; }));
+  return { ia: g.ia, nome: A.nome, curto: A.curto, permissao: A.permissao || '', instalado: v.ok, versao: v.versao, conectado: v.ok ? conectadoIA(g.ia) : null, entrar: comandoEntrar(g.ia), modelos: modelosDe(g.ia), esforcos: esforcosDe(g.ia),
     esforcoSuportado: v.ok && Object.keys(A.esforcos).length > 1 && A.esforcoOk(), ias, escolha: g };
 }
 
@@ -408,6 +415,7 @@ function contaAgora(ia) {
 }
 /** para o mostrador: quanto sobra da conta (se a IA informa) + tokens que o VolktraEditor gastou hoje e nos últimos 7 dias */
 export function usoIA(ia = escolha().ia) {
+  if (!IAS.includes(String(ia || ''))) return { ia, nome: 'Muse', conta: null, informa: false, hoje: { tokens: 0, tarefas: 0 }, semana: { tokens: 0, tarefas: 0 } };
   const u = lerUso(), hoje = dia(), semana = new Set(Array.from({ length: 7 }, (_, i) => dia(Date.now() - i * 86_400_000)));
   const somar = (filtro) => Object.entries(u.dias).filter(([d]) => filtro(d)).reduce((a, [, x]) => ({ tokens: a.tokens + (x[ia]?.tokens || 0), tarefas: a.tarefas + (x[ia]?.tarefas || 0) }), { tokens: 0, tarefas: 0 });
   let conta = contaAgora(ia) || (u.limites[ia] ? { ...u.limites[ia], agora: false } : null);

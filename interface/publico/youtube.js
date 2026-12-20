@@ -190,9 +190,9 @@ const YT = (() => {
           <div class="yi-acoes">
             ${emSalvos ? '<button data-acao="nota">Nota</button><button data-acao="tirar">Remover</button>'
               : `<button data-acao="salvar" class="${v.salvo ? 'salvo' : ''}">${v.salvo ? '★ Salvo' : '☆ Salvar'}</button>`}
-            <button data-acao="parecidas" title="O Claude sugere vídeos parecidos">✨ Parecidas</button>
+            <button data-acao="parecidas" title="O agente sugere vídeos parecidos">✨ Parecidas</button>
             <button data-acao="clonar-ideia" title="Levar o tema deste vídeo para o Roteiro ou o Vídeo animado (a SUA versão)">💡 Clonar ideia</button>
-            <button data-acao="clonar-estilo" title="Baixar este vídeo para o Importar biblioteca: o Claude aprende o jeito de editar e cria um estilo novo">🧬 Clonar estilo</button>
+            <button data-acao="clonar-estilo" title="Baixar este vídeo para o Importar biblioteca: o agente aprende o jeito de editar e cria um estilo novo">🧬 Clonar estilo</button>
           </div>
         </div>
       </div>`;
@@ -296,7 +296,7 @@ const YT = (() => {
         if (b.dataset.acao === 'parecidas') P.abrir(v);
         if (b.dataset.acao === 'clonar-ideia') CL.ideia(v);
         if (b.dataset.acao === 'clonar-estilo') await CL.estilo(v, b);
-      } catch (e) { alert(e.message); }
+      } catch (e) { aviso(e.message); }
     }
     function ligar() {
       document.querySelectorAll('#yt-ideias .yt-subabas .chip').forEach((b) => (b.onclick = () => irSub(b.dataset.sub)));
@@ -526,7 +526,7 @@ const YT = (() => {
   }
   const modeloAtual = () => (typeof MODELO !== 'undefined' ? MODELO : '');
 
-  /* ---------- janela de sugestões do Claude (3 opções de título/descrição/tags) ---------- */
+  /* ---------- janela de sugestões do agente (3 opções de título/descrição/tags) ---------- */
   const SG = (() => {
     const m = (s) => document.querySelector('#m-yt-sugestoes ' + s);
     const janela = () => document.querySelector('#m-yt-sugestoes');
@@ -537,7 +537,7 @@ const YT = (() => {
       if (pedido) { janela().classList.remove('escondido'); return; }
       rota = o.rota; corpoBase = o.corpo || {}; aoUsar = o.aoUsar; opcoes = [];
       estado('aguardando', 'Pronto');
-      m('#ysg-etapa').textContent = o.dica || 'O Claude lê o contexto do vídeo e sugere 3 opções. Você escolhe e ainda pode editar antes de salvar.';
+      m('#ysg-etapa').textContent = o.dica || 'O agente lê o contexto do vídeo e sugere 3 opções. Você escolhe e ainda pode editar antes de salvar.';
       m('#ysg-pedido').classList.remove('escondido');
       ['#ysg-texto', '#ysg-erro'].forEach((s) => m(s).classList.add('escondido'));
       m('#ysg-opcoes').innerHTML = '';
@@ -561,7 +561,7 @@ const YT = (() => {
         m('#ysg-etapa').textContent = 'Escolha uma opção (dá para editar depois). São sugestões: confira antes de publicar.';
         m('#ysg-opcoes').innerHTML = opcoes.map((o, i) => `<div class="ysg-opcao"><b>${esc(o.titulo)}</b><small>${[...o.titulo].length}/100</small>
           <p>${esc(o.descricao)}</p><div class="ysg-tags">${o.tags.map((x) => `<span>${esc(x)}</span>`).join('')}</div>
-          <button class="botao" data-i="${i}">Usar esta</button></div>`).join('') || '<div class="yt-msg erro">O Claude não devolveu opções. Tente de novo.</div>';
+          <button class="botao" data-i="${i}">Usar esta</button></div>`).join('') || '<div class="yt-msg erro">O agente não devolveu opções. Tente de novo.</div>';
       } catch (e) {
         t.classList.add('escondido');
         if (e.name === 'AbortError') { estado('aguardando', 'Cancelado'); } else { estado('erro', 'Erro'); m('#ysg-erro').textContent = e.message; m('#ysg-erro').classList.remove('escondido'); }
@@ -758,7 +758,7 @@ const YT = (() => {
         if (b.dataset.acao === 'seo') { abaEscolhida = true; irAba('seo'); S.editarPorId(it.conexaoId, it.videoId); }
         if (b.dataset.acao === 'sugerir') {
           await salvarTudo(id);
-          SG.abrir({ rota: `uploads/${id}/sugerir`, corpo: {}, dica: it.meta.projeto ? 'O Claude lê o roteiro e a fala do vídeo (do projeto) e sugere 3 opções.' : 'O Claude usa o nome do arquivo e o que você já escreveu. Dica: escreva no campo abaixo do que o vídeo fala.',
+          SG.abrir({ rota: `uploads/${id}/sugerir`, corpo: {}, dica: it.meta.projeto ? 'O agente lê o roteiro e a fala do vídeo (do projeto) e sugere 3 opções.' : 'O agente usa o nome do arquivo e o que você já escreveu. Dica: escreva no campo abaixo do que o vídeo fala.',
             aoUsar: (o) => {
               const c = q(`.yu-item[data-id="${id}"]`);
               c.querySelector('[data-campo="titulo"]').value = o.titulo;
@@ -885,7 +885,7 @@ const YT = (() => {
   })();
 
   /* =================== ENGAJAMENTO (comentários e respostas) =================== */
-  // Responder custa 50 créditos e SEMPRE passa por confirm(). O Claude só escreve o rascunho no campo; quem envia é o usuário.
+  // Responder custa 50 créditos e SEMPRE passa por confirm(). O agente só escreve o rascunho no campo; quem envia é o usuário.
   const E = (() => {
     let canal = '', filtro = 'sem-resposta', itens = [], proxima = null, vistos = 0, sugerindo = null;
     const LIMITE = 10000;
@@ -973,7 +973,7 @@ const YT = (() => {
           if (ev.tipo === 'texto') { bruto += ev.delta; txt.value = bruto; }
           if (ev.tipo === 'fim') txt.value = ev.texto;
         }, sugerindo.signal);
-        etapa.textContent = 'Rascunho do Claude: revise e edite antes de enviar.';
+        etapa.textContent = 'Rascunho do agente: revise e edite antes de enviar.';
       } catch (e) {
         txt.value = antes;
         etapa.textContent = '';
@@ -982,7 +982,7 @@ const YT = (() => {
     }
     async function enviar(el, t) {
       const ed = el.closest('.ye-editor'), txt = ed.querySelector('textarea'), alvo = '#ye-msg-' + t.id;
-      if (sugerindo) return msg(alvo, 'erro', 'Espere o Claude terminar o rascunho (ou clique em Parar).');
+      if (sugerindo) return msg(alvo, 'erro', 'Espere o agente terminar o rascunho (ou clique em Parar).');
       const texto = txt.value.trim();
       if (!texto) return msg(alvo, 'erro', 'Escreva a resposta antes de enviar.');
       if ([...texto].length > LIMITE) return msg(alvo, 'erro', `A resposta passou de ${num(LIMITE)} caracteres.`);
@@ -1094,7 +1094,7 @@ const YT = (() => {
     return { ligar, abrir() { if (!estado?.credenciais?.apiKey) status('Cadastre a API key em Conexões para buscar lives.', true); setTimeout(() => q('#yl-q').focus(), 50); } };
   })();
 
-  /* ---------- janela "O que está funcionando?" (análise do canal com o Claude, aba Painel) ---------- */
+  /* ---------- janela "O que está funcionando?" (análise do canal com o agente, aba Painel) ---------- */
   const AC = (() => {
     const m = (s) => document.querySelector('#m-yt-analise ' + s);
     const janela = () => document.querySelector('#m-yt-analise');
@@ -1130,7 +1130,7 @@ const YT = (() => {
       m('#ya-canal').innerHTML = canais.map((c) => `<option value="${esc(c.id)}">${esc(c.titulo)}${c.permissoes.includes('analytics') ? '' : ' (falta permissão de métricas)'}</option>`).join('');
       m('#ya-canal').classList.toggle('escondido', canais.length < 2);
       estadoTag('aguardando', 'Pronto');
-      m('#ya-etapa').textContent = `O Claude lê as métricas de ${periodo().rot} (vídeos que mais renderam, últimos uploads, fontes de tráfego) e mostra padrões, o que melhorar e ideias de próximos vídeos. Nada muda no canal.`;
+      m('#ya-etapa').textContent = `O agente lê as métricas de ${periodo().rot} (vídeos que mais renderam, últimos uploads, fontes de tráfego) e mostra padrões, o que melhorar e ideias de próximos vídeos. Nada muda no canal.`;
       m('#ya-pedido').classList.remove('escondido');
       ['#ya-texto', '#ya-erro', '#ya-copiar', '#ya-de-novo'].forEach((s) => m(s).classList.add('escondido'));
       if (!texto) m('#ya-resultado').classList.add('escondido');
@@ -1183,7 +1183,7 @@ const YT = (() => {
 
   /* ---------- CLONAR (Ideias e Lives) ----------
      💡 ideia: tema + números do vídeo → Roteiro ou Vídeo animado (a versão do usuário; nada é baixado)
-     🧬 estilo: baixa o vídeo (Shorts inteiro; longo = só o começo) para o Importar biblioteca e o Claude cria um estilo de edição */
+     🧬 estilo: baixa o vídeo (Shorts inteiro; longo = só o começo) para o Importar biblioteca e o agente cria um estilo de edição */
   const CL = (() => {
     const jan = () => document.querySelector('#m-yt-clonar');
     const m = (s) => document.querySelector('#m-yt-clonar ' + s);
@@ -1236,7 +1236,7 @@ const YT = (() => {
       if (!v) return;
       const longo = !v.shorts && v.duracaoS > 180;
       if (!confirm(`Clonar o ESTILO DE EDIÇÃO de "${v.titulo}"?\n\n`
-        + `O app baixa ${longo ? 'os 2 primeiros minutos do vídeo' : 'o vídeo'} para o Importar biblioteca e o Claude estuda o jeito de editar `
+        + `O app baixa ${longo ? 'os 2 primeiros minutos do vídeo' : 'o vídeo'} para o Importar biblioteca e o agente estuda o jeito de editar `
         + '(ritmo, legenda, textos, zoom, transições) e cria um estilo novo para o Vídeo animado.\n\n'
         + 'É conteúdo de outra pessoa: só a forma de editar é aprendida (nada de logo, rosto, voz, música ou texto). Use o estilo nos SEUS vídeos.')) return;
       if (botao) { botao.disabled = true; botao.textContent = 'Começando…'; }
@@ -1265,7 +1265,7 @@ const YT = (() => {
       estado('aguardando', 'Pronto');
       m('#yp-pedido').classList.remove('escondido');
       ['#yp-texto', '#yp-erro', '#yp-copiar'].forEach((s) => m(s).classList.add('escondido'));
-      m('#yp-etapa').textContent = 'O título, a descrição e os números deste vídeo vão para o seu Claude, que sugere 8 vídeos originais com o mesmo motivo de sucesso.';
+      m('#yp-etapa').textContent = 'O título, a descrição e os números deste vídeo vão para o seu agente, que sugere 8 vídeos originais com o mesmo motivo de sucesso.';
       janela().classList.remove('escondido');
       m('#yp-extra').focus();
     }

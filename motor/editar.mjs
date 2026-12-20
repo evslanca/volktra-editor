@@ -2,7 +2,7 @@
 // VolktraEditor — editor de vídeo (serve para TODOS os vídeos)
 // Coloca legenda palavra a palavra, textos que pulam, zoom de impacto e efeitos sonoros
 // gerados por código. Sai em 1080x1920 (vertical, padrão) ou 1920x1080 ("orientacao": "horizontal",
-// YouTube longo), 30 fps, H.264 (placa de vídeo) + AAC, -14 LUFS.
+// YouTube longo), 30 fps, H.264 (placa de vídeo) + AAC, LUFS por destino (Instagram -18, YouTube -14).
 //
 // Uso (na pasta principal do VolktraEditor):
 //   node motor\transcrever.mjs --pasta video-NOME          (1x: gera video-NOME\palavras.json)
@@ -71,6 +71,7 @@ import { exigirFfmpeg, resolverPasta } from './dependencias.mjs';
 import { descartar } from './fala.mjs';
 import { fonteParaLegenda, metricas, FONTE_PADRAO } from './fontes.mjs';
 import { resolverTema, corAss } from './temas.mjs';
+import { lufsAlvo, picoAlvo } from './perfis.mjs';
 import { lerMarca, filtroLogo } from './marca.mjs';
 import { gerarMusica as gerarMusicaMotor, sementeDe, gravarWav, MUSICAS, MUSICA_RESERVA } from './musica.mjs';
 import { criarMesa, gerarAmbiente, aplicarEco, AMBIENTES } from './efeitos.mjs';
@@ -115,6 +116,11 @@ const semAc = (w) => String(w).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerC
 const REALCE = new Set([].concat(CFG.legenda?.realce || []).map(semAc).filter(Boolean));
 const CARIMBO_TAM = HORIZONTAL ? 110 : 118, CARIMBO_FINAL_TAM = HORIZONTAL ? 170 : 190;
 const CARIMBO_LARG = HORIZONTAL ? 1700 : 920;     // largura máxima dos textos que pulam
+const PEDIDO_AUDIO = (() => { try { return JSON.parse(fs.readFileSync(path.join(PASTA, 'pedido.json'), 'utf8')); } catch { return {}; } })();
+const LUFS_FINAL = lufsAlvo({ perfil: CFG.perfil || PEDIDO_AUDIO.perfil, plataformas: CFG.plataformas || PEDIDO_AUDIO.plataformas, lufs: CFG.lufs ?? PEDIDO_AUDIO.lufs });
+const PICO_FINAL = Number.isFinite(+PEDIDO_AUDIO.pico) && PEDIDO_AUDIO.pico !== null && PEDIDO_AUDIO.pico !== undefined
+  ? Math.max(-6, Math.min(0, +PEDIDO_AUDIO.pico))
+  : picoAlvo({ perfil: CFG.perfil || PEDIDO_AUDIO.perfil, plataformas: CFG.plataformas || PEDIDO_AUDIO.plataformas });
 const VOL_EFEITOS = Number.isFinite(+CFG.volumeEfeitos) && CFG.volumeEfeitos !== null ? +CFG.volumeEfeitos : 0.55; // "volumeEfeitos" no edicao.json muda o volume geral dos efeitos
 const CARIMBOS = CFG.carimbos || [];
 // "enxugar": o vídeo e as palavras vêm do enxugar.mjs (pausas e vícios já cortados)
@@ -479,7 +485,7 @@ IMAGENS.forEach((im, k) => {
 // compressor (opcional, "compressor": true): segura os picos do bumbo quando o áudio é só música + efeitos,
 // senão o loudnorm não consegue chegar a -14 LUFS sem estourar o pico (usado pelo animado.mjs sem narração)
 const COMP = CFG.compressor ? 'acompressor=threshold=0.08:ratio=4:attack=3:release=120:makeup=2,alimiter=limit=0.7:level=false,' : '';
-filtro.push(`${mix.join('')}amix=inputs=${mix.length}:normalize=0:duration=longest,atrim=0:${DUR.toFixed(3)},${COMP}loudnorm=I=-14:TP=-1.5:LRA=11${COMP ? ',aresample=48000,alimiter=limit=0.7:attack=1:release=60:level=false' : ''}[a]`);
+filtro.push(`${mix.join('')}amix=inputs=${mix.length}:normalize=0:duration=longest,atrim=0:${DUR.toFixed(3)},${COMP}loudnorm=I=${LUFS_FINAL}:TP=${PICO_FINAL}:LRA=11${COMP ? ',aresample=48000,alimiter=limit=0.7:attack=1:release=60:level=false' : ''}[a]`);
 const filtroTxt = filtro.join(';');
 fs.writeFileSync(path.join(TRAB, 'filtro.txt'), filtroTxt);
 

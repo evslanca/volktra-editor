@@ -10,9 +10,11 @@
 !/LEIA-ME.txt
 !/README.md
 !/LICENSE
+!/MELHORIAS-ELIEL.md
 !/.github/
 !/CLAUDE.md
 !/AGENTS.md
+!/GEMINI.md
 !/package.json
 !/package-lock.json
 !/motor/
@@ -66,3 +68,10 @@ node_modules/
 /exemplos/*/*.mp3
 /exemplos/*/*.wav
 /exemplos/*/*.m4a
+!/PRODUCT.md
+!/kit-eliel/
+!/kit-eliel/**
+!/MIGRACAO-GIT.md
+
+!/mcp/
+!/mcp/**

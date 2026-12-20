@@ -1,11 +1,13 @@
 // =====================================================================================
 // VolktraEditor — GERADOR DE ROTEIROS (menu "Roteiro")
-// O usuário dá a ideia, o Claude Code dele devolve o texto do roteiro para copiar e colar.
-// O roteiro NÃO é guardado (só os PERFIS de canal, em perfis.mjs): roda numa pasta temporária, sem ferramentas (--tools ""), sem salvar a sessão
-// (--no-session-persistence) e o texto só volta para a tela.
+// O usuário dá a ideia, o agente escolhido (Muse padrão; Claude Code, Codex, Antigravity
+// ou Gemini CLI via ias.mjs) devolve o texto.
+// O roteiro NÃO é guardado (só os PERFIS DE CANAL, em perfis.mjs): roda sem ferramentas
+// (Muse pela fila local; os CLIs numa pasta temporária, só leitura) e o texto só volta para a tela.
 // =====================================================================================
 import os from 'node:os';
-import { resolver, adaptador, rodarIA, pararIA, traduzirErroIA } from './ias.mjs';
+import { escolhaAgente, nomeAgente, traduzirErroAgente, enfileirarMuse, aguardarMuse, cancelarMuse } from './agente.mjs';
+import { resolver, rodarIA, pararIA } from './ias.mjs';
 import { lerPerfil, blocoDoPerfil } from './perfis.mjs';
 import { lerJsonKit } from '../motor/premium.mjs';
 
@@ -72,40 +74,48 @@ function montarPrompt(d, perfil = null) {
 
 const ocupados = new Map(); // um pedido por vez em cada tipo (roteiro, ideias, seo...)
 
-// Pergunta qualquer coisa ao Claude Code do usuário, SEM ferramentas e sem salvar sessão (pasta temporária).
+// Pergunta qualquer coisa ao agente escolhido, SEM ferramentas (só texto de volta).
 // Usado pelo gerador de roteiro e pela área YouTube (ideias parecidas, títulos, respostas).
 // opções: { modelo, chave (trava: um por vez), aoCancelar(matar), aoEvento(ev), etapas: { pensando, escrevendo } }
 export function perguntarClaude(prompt, { modelo: m = '', chave = 'roteiro', aoCancelar, aoEvento = () => {}, etapas = {} } = {}) {
-  // IA, modelo e esforço: o modelo do pedido (vazio = a escolha guardada da tela), na IA escolhida (interface\ias.mjs)
-  const { ia, modelo, esforco } = resolver(m || '');
-  const A = adaptador(ia);
-  if (ocupados.has(chave)) return Promise.reject(new Error(`O ${A.curto} ainda está respondendo o pedido anterior. Espere terminar.`));
+  const agente = escolhaAgente();
+  const nome = nomeAgente(agente);
+  if (ocupados.has(chave)) return Promise.reject(new Error(`O ${nome} ainda está respondendo o pedido anterior. Espere terminar.`));
+  // Muse: fila local — o pedido espera ele processar e gravar o resultado
+  if (agente === 'muse') {
+    const filaId = enfileirarMuse({ tipo: 'pergunta', chave, prompt });
+    ocupados.set(chave, filaId);
+    aoEvento({ tipo: 'etapa', txt: 'Pedido na fila do Muse...' });
+    let cancelado = false;
+    aoCancelar?.(() => { cancelado = true; cancelarMuse(filaId); });
+    return aguardarMuse(filaId, { timeoutMs: 30 * 60_000, cancelado: () => cancelado })
+      .then((r) => { aoEvento({ tipo: 'texto', delta: r.texto || '' }); return (r.texto || '').trim(); })
+      .finally(() => ocupados.delete(chave));
+  }
+  // CLI (Claude/Codex/Antigravity/Gemini): adaptador de ias.mjs, sem ferramentas, pasta temporária
   return new Promise((ok, falha) => {
-    // pasta temporária: não carrega o CLAUDE.md do projeto nem grava nada nele
-    let escrito = '', acabou = false, pensando = false, escrevendo = false;
-    const escrever = (t) => {
-      if (!escrevendo) { escrevendo = true; aoEvento({ tipo: 'etapa', txt: etapas.escrevendo || 'Escrevendo...' }); }
-      escrito += t; aoEvento({ tipo: 'texto', delta: t });
-    };
-    aoEvento({ tipo: 'etapa', txt: `Chamando o ${A.nome}...` });
-    const { proc, fim } = rodarIA({ ia, modo: 'pergunta', prompt, cwd: os.tmpdir(), modelo, esforco, aoEvento(ev) {
-      if (ev.tipo === 'init') aoEvento({ tipo: 'etapa', txt: `${A.nome} conectado${ev.modelo ? ` (${ev.modelo})` : ''}` });
-      if (ev.tipo === 'pensando' && !pensando) { pensando = true; aoEvento({ tipo: 'etapa', txt: etapas.pensando || 'Pensando...' }); }
-      if (ev.tipo === 'delta') escrever(ev.texto);
-      // IA que manda a resposta inteira de uma vez (Codex, Claude Code antigo); a que veio em pedaços já foi escrita
-      if (ev.tipo === 'mensagem' && !ev.deDeltas) escrever((escrito ? '\n\n' : '') + ev.texto);
-    } });
+    const { modelo, esforco } = resolver(m, '', agente);
+    let pensando = false, escrevendo = false, acabou = false;
+    const { proc, fim } = rodarIA({ ia: agente, modo: 'pergunta', prompt, cwd: os.tmpdir(), modelo, esforco,
+      aoEvento(ev) {
+        if (ev.tipo === 'init') aoEvento({ tipo: 'etapa', txt: `${nome} conectado${ev.modelo ? ` (${ev.modelo})` : ''}` });
+        else if (ev.tipo === 'pensando' && !pensando) { pensando = true; aoEvento({ tipo: 'etapa', txt: etapas.pensando || 'Pensando...' }); }
+        else if (ev.tipo === 'delta' && ev.texto) {
+          if (!escrevendo) { escrevendo = true; aoEvento({ tipo: 'etapa', txt: etapas.escrevendo || 'Escrevendo...' }); }
+          aoEvento({ tipo: 'texto', delta: ev.texto });
+        }
+      } });
     ocupados.set(chave, proc);
     const solta = () => { if (ocupados.get(chave) === proc) ocupados.delete(chave); };
+    aoEvento({ tipo: 'etapa', txt: `Chamando o ${nome}...` });
     const matar = () => { if (!acabou) pararIA(proc); };
-    const limite = setTimeout(() => { matar(); falha(new Error(`O ${A.curto} demorou demais para responder. Tente de novo.`)); }, 5 * 60_000);
+    const limite = setTimeout(() => { matar(); falha(new Error(`O ${nome} demorou demais para responder. Tente de novo.`)); }, 5 * 60_000);
     aoCancelar?.(matar);
     fim.then((r) => {
       acabou = true; solta(); clearTimeout(limite);
-      const texto = (r.texto || escrito).trim();
-      if (r.ok && texto) return ok(texto);
-      const t = [r.stderr, ...r.erros, texto].filter(Boolean).join('\n');
-      falha(new Error(traduzirErroIA(ia, t).slice(0, 400) || `O ${A.curto} parou sem responder (código ${r.codigo}).`));
+      const texto = (r.texto || '').trim();
+      if (r.ok && texto) { if (!escrevendo) aoEvento({ tipo: 'texto', delta: texto }); return ok(texto); }
+      falha(new Error(traduzirErroAgente(agente, [r.stderr, ...(r.erros || []), texto].filter(Boolean).join('\n')) || `O ${nome} parou sem responder (código ${r.codigo}).`));
     });
   });
 }
@@ -121,3 +131,5 @@ export function gerarRoteiro(d, aoCancelar, aoEvento = () => {}) {
   return perguntarClaude(montarPrompt(d, perfil), { modelo: d.modelo, chave: 'roteiro', aoCancelar, aoEvento,
     etapas: { pensando: 'Pensando no gancho e na estrutura...', escrevendo: 'Escrevendo o roteiro...' } });
 }
+
+export const perguntarAgente = perguntarClaude;

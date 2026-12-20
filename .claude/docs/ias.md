@@ -1,15 +1,16 @@
-# Assistentes de IA (Claude Code, Codex, Antigravity, Gemini CLI)
+# Agentes / assistentes de IA (Muse padrão; Claude Code, Codex, Antigravity, Gemini CLI opcionais)
 
-O usuário escolhe QUAL IA faz o trabalho do programa: no instalador (pergunta 1–5) ou no menu lateral ("Assistente de IA").
+O **Muse é o agente editor-chefe padrão do Eliel** (fila local `projetos\fila-muse`, progresso e retomada; sem CLI, sem login, sem conta de uso — `interface\agente.mjs`). Os outros 4 são CLIs opcionais: o usuário escolhe no instalador (pergunta 1–5; 5 = fica o Muse) ou no menu lateral ("Agente editor-chefe").
+**Permissões declaradas:** Claude Code = ferramentas limitadas à pasta do programa; Codex = sandbox `workspace-write`; **Antigravity = `--dangerously-skip-permissions` e Gemini = `--approval-mode yolo`** (rodam sem pedir aprovação — a tela declara isso no menu lateral).
 Vale para tudo que o app pede à IA: Editar agora, ajustes, cortes (e rodadas da live), estilos, cenas, roteiro, YouTube, mesclar atualização.
 
 ## Onde fica
 - **`interface\ias.mjs`**: um ADAPTADOR por IA (comando, como instalar/entrar, modelos, esforços, argumentos do modo "agente" e do
-  modo "pergunta", e a leitura do andamento em JSON linha a linha) + a escolha guardada (`projetos\claude-escolha.json`:
-  `{ ia, modelo, esforco }`) + `rodarIA()` (chama e devolve eventos num formato único) + `traduzirErroIA()`.
+  modo "pergunta", e a leitura do andamento em JSON linha a linha) + a escolha guardada (`projetos\agente-escolha.json` manda; espelho `projetos\claude-escolha.json`:
+  `{ ia, modelo, esforco }` para instalador/entrar-ia; escolher Muse não troca a IA guardada) + `rodarIA()` (chama e devolve eventos num formato único) + `traduzirErroIA()`.
 - `interface\edicao-claude.mjs` (agente) e `interface\roteiro-claude.mjs` → `perguntarClaude()` (pergunta) só usam o `rodarIA`.
   IA nova = um adaptador novo no `ias.mjs`; o resto do programa não muda.
-- Rotas: `GET /api/claude` (IA escolhida, as instaladas, modelos e esforços dela) e `POST /api/claude/escolha { ia?, modelo?, esforco? }`.
+- Rotas: `GET /api/agente` (apelido `/api/claude`: agente escolhido, os 5 agentes, modelos/esforços/permissão da IA) e `POST /api/agente/escolha { agente?, ia?, modelo?, esforco? }` (apelido `/api/claude/escolha`).
   Trocar de IA zera modelo e esforço. Modelo de outra IA mandado por uma tela antiga é ignorado (`resolver`).
 - Instalador: `Instalar VolktraEditor.bat` pergunta a IA, instala se faltar, roda **`motor\entrar-ia.mjs --ia <id>`** e chama
   `motor\instalar.mjs --ia <id>`. O `entrar-ia` confere se a conta já está conectada (`conectadoIA`: `claude auth status`,
@@ -22,7 +23,7 @@ Vale para tudo que o app pede à IA: Editar agora, ajustes, cortes (e rodadas da
   VolktraEditor gastou hoje e em 7 dias com a IA escolhida. Atualiza ao abrir, ao trocar de IA, a cada 1 min e quando uma edição termina.
 - Quanto sobra da conta: **Claude** manda a cada tarefa (`rate_limit_event`: janela de 5 horas e semana; mostra "medido na última
   tarefa"); **Antigravity** responde quando pergunta (`agy usage --json`, semana, cache 2 min, não gasta cota); **Codex e Gemini CLI**
-  não informam (o mostrador diz isso). Janela que já renovou desde a medição aparece como "renovou".
+  não informam (o mostrador diz isso). **Muse**: mostrador zerado, sem conta (fila local). Janela que já renovou desde a medição aparece como "renovou".
 - Tokens = entrada + cache (releitura, barata) + saída, somados ao vivo na tarefa (evento `tokens` do `rodarIA`) e trocados pelo total
   que a IA manda no fim. Guardados em `projetos\uso-ia.json` (por dia e por IA, 90 dias). A janela de acompanhar a edição mostra os
   tokens da tarefa ("até agora" enquanto roda) e a previsão mostra a mediana das edições do mesmo tipo **da mesma IA**.

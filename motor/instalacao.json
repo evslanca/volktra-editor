@@ -1,0 +1,18 @@
+{
+ "em": "2026-12-18T20:44:48.454Z",
+ "node": "24.22.1",
+ "sistema": "Linux 7.0.0-58-generic",
+ "erros": [],
+ "avisos": [
+  "O VolktraEditor foi feito para Windows 10/11. Em outro sistema algumas partes podem não funcionar.",
+  "Nenhuma placa de vídeo compatível: os vídeos saem pelo processador (x264). Funciona, mas é mais lento.",
+  "Não achei o Edge nem o Chrome. O formato \"vídeo tutorial\" precisa de um deles (o Edge já vem no Windows).",
+  "Sem a Arial Black (só existe no Windows): a legenda usa a Montserrat 900 da biblioteca.",
+  "Falta a fonte Impact (impact.ttf). Não é obrigatória.",
+  "Xenova/whisper-small ainda não baixado (baixa no primeiro uso)",
+  "Xenova/whisper-base ainda não baixado (baixa no primeiro uso)",
+  "Claude Code não encontrado. Sem ele dá para usar a interface e o aprimorador de voz, mas não editar os vídeos.",
+  "Não consegui criar o atalho na Área de Trabalho. Use o \"Abrir VolktraEditor.bat\".",
+  "Edge/Chrome não encontrado: o VolktraEditor vai abrir no navegador padrão, numa aba."
+ ]
+}
