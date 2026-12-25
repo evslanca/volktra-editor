@@ -55,10 +55,11 @@ Todo conteúdo gerado é **mobile-first, vertical, proporção 9:16**.
 
 ### Gravação do vídeo
 - **Playwright 1.48.2** abre a página de render no Edge/Chrome com aceleração de GPU (Direct3D)
-  e captura **quadro a quadro**. Sem placa de vídeo (ou `VOLKTRA_SEM_PLACA=1`), o `abrirNavegador()` de
-  `motor\animado.mjs`/`motor\tutorial.mjs` desenha no processador (SwiftShader) em vez de falhar.
+  e captura **quadro a quadro**.
 - **ffmpeg** via **`ffmpeg-static` 5.2.0** junta quadros + áudio no MP4.
-  - Codificação por GPU, nesta ordem de tentativa: **NVENC → Quick Sync → AMF**; se nenhuma funcionar, **x264 `veryfast`**.
+  - Codificação por GPU, nesta ordem de tentativa: **NVENC → Quick Sync → AMF**; se nenhuma funcionar, **x264**.
+  - **Sem placa de vídeo** (o navegador só acha o SwiftShader/llvmpipe): o Canvas 2D desenha direto no processador (`--disable-gpu`; o SwiftShader fica só para
+    o WebGL do 3D) e o x264 grava em `veryfast` (~10x mais rápido que imitar uma placa). Com placa, nada muda. `VOLKTRA_SEM_PLACA=1` testa esse modo.
 - Gravação em **pedaços de 5 s**, vários em paralelo, com **retomada** de onde parou se for interrompida. No vídeo animado o render é
   **incremental**: refazer depois de um ajuste só desenha de novo os pedaços cujas cenas mudaram.
 
@@ -83,6 +84,9 @@ Todo conteúdo gerado é **mobile-first, vertical, proporção 9:16**.
 - **Whisper local** via **`@huggingface/transformers` 3.8.1** (modelos `Xenova/whisper-base` e
   `Xenova/whisper-small`): legenda palavra a palavra.
 - **Claude (Claude Code)** faz o resto: escreve cenas, modelos, scripts e confere as folhas de teste.
+  O usuário pode trocar a IA que o programa chama (Codex, Antigravity, Gemini CLI: `interface\ias.mjs`, ver `.claude\docs\ias.md`);
+  elas seguem este CLAUDE.md e as skills igual. Este arquivo e `.claude\skills\` continuam sendo a fonte; o `AGENTS.md` (o que as
+  outras IAs leem) é gerado por `node motor\agentes.mjs`: **skill nova ou descrição de skill mudada → rodar ele**.
 - **Proibido usar IA paga externa (APIs)**: nada de gerar voz, imagem ou vídeo por IA.
   **A voz é gravada pelo próprio usuário.**
 
@@ -148,6 +152,7 @@ O usuário diz qual formato quer ANTES de pedir a edição. **Se ele não disser
 ### Ao montar o `edicao.json` a partir do `pedido.json` (vale para todos os tipos)
 - `"orientacao"` (horizontal), `"marca": "<id>"`, `"recorte"` + `"encaixe"`, `"enxugar"` e a `"legenda"` (fonte, tamanho, `y` se não for
   null, `"ativa": false` se pediu sem legenda, tema e as cores/estilo que ele mudou). Hashtags do pedido nas legendas de post.
+- **Perfil do canal** (`pedido.perfilCanal`): o vídeo segue o padrão do canal (`.claude\docs\perfis.md`; o pedido à IA traz as regras e o modelo aprovado).
 - Webcam por cima (`pedido.webcam`) e o recorte o `editar.mjs` já lê do pedido. Pessoa na câmera (`pedido.fundoNovo`): o app já gerou
   `trabalho\fundo.mp4` → `"video": "trabalho/fundo.mp4"` e `"recorte": false`. Detalhes: `.claude\skills\editar-video\referencia.md`.
 - "Chamada no final" vazia no pedido → o Claude escolhe uma que combine com o assunto.
@@ -190,7 +195,7 @@ O que é GLOBAL fica fora, na pasta principal; o que é de UM vídeo fica na pas
 **Todos os vídeos e narrações ficam juntos em `projetos\`** (`projetos\video-*`, `projetos\voz-*`) — nunca soltos na
 pasta principal. A pasta principal fica só com:
 ```
-Abrir VolktraEditor.bat · Instalar VolktraEditor.bat · Atualizar VolktraEditor.bat · LEIA-ME.txt · README.md · CLAUDE.md · package.json · package-lock.json
+Abrir VolktraEditor.bat · Instalar VolktraEditor.bat · Atualizar VolktraEditor.bat · LEIA-ME.txt · README.md · LICENSE · CLAUDE.md · AGENTS.md · package.json · package-lock.json
 .claude\  cenas\  exemplos\  fontes\  interface\  licencas\  modelos-voz\  motor\  node_modules\  premium\ (só com o Kit Premium)  projetos\  sons\
 ```
 - **`exemplos\`** — os MODELOS de `edicao.json` (é daqui que se copia ao montar um vídeo novo):
@@ -206,18 +211,15 @@ Abrir VolktraEditor.bat · Instalar VolktraEditor.bat · Atualizar VolktraEditor
 - `motor\` — scripts que servem para todos os vídeos (`transcrever.mjs`, `editar.mjs`, `tutorial.mjs`,
   `tutorial.html`, `animado.mjs`, `animado.html`, `visuais.mjs` (paletas, ícones, estilos de edição e transições),
   `premium.mjs` (carrega o Kit Premium), `amostras-transicoes.mjs`, `previas-estilos.mjs` (prévias em pé/deitada de cada estilo), `folha.mjs`, `fontes.mjs`, `temas.mjs`,
-  `voz.mjs`, `conferir.mjs`, `juntar.mjs`, `ritmo.mjs` (trechos parados), `cortes-animado.mjs` (cortes em pé de animado), `enxugar.mjs` (corta pausas/vícios), `fala.mjs` (tira [Música] e laços do Whisper), `aovivo.mjs` (grava live ao vivo), `chat.mjs` (chat da live), `marca.mjs` (Brand Kit), `cortes.mjs` (vídeo longo → curtos),
+  `voz.mjs`, `conferir.mjs`, `juntar.mjs`, `ritmo.mjs` (trechos parados), `cortes-animado.mjs` (cortes em pé de animado), `personagens.mjs` (história com várias vozes: junta o áudio de cada personagem na ordem do roteiro), `enxugar.mjs` (corta pausas/vícios), `fala.mjs` (tira [Música] e laços do Whisper), `aovivo.mjs` (grava live ao vivo), `chat.mjs` (chat da live), `marca.mjs` (Brand Kit), `cortes.mjs` (vídeo longo → curtos),
   `carrossel.mjs` (slides em imagem), `midia.mjs` (banco de mídia livre), `cenas.mjs` (cenas do usuário), `efeitos.mjs` (efeitos sonoros), `musica.mjs` (músicas), `sons.mjs` (biblioteca de sons do
-  usuário), `dependencias.mjs`, `instalar.mjs`) + `motor\modelos\` (modelo local de ruído).
+  usuário), `dependencias.mjs`, `instalar.mjs`, `bibliotecas.mjs` (confere/reinstala o node_modules), `consertar.mjs`, `oficina.mjs` (atualizar/voltar/consertar com o programa fechado)) + `motor\modelos\` (modelo local de ruído).
 - `cenas\` — cenas de vídeo animado criadas pelo Claude para o usuário (`cenas\<id>\cena.js` + `cena.json`; menu Cenas). É do usuário:
   fora do git e do pacote, a atualização nunca mexe. Criada sozinha na 1ª cena.
 - `modelos-voz\` — modelos do Whisper (baixados pelo instalador). `node_modules\` — bibliotecas (o instalador refaz).
 - `projetos\voz-<nome>\` — uma pasta por narração aprimorada (ver "APRIMORADOR DE VOZ").
 - Uma pasta `video-*` com um arquivo `oculto.txt` não aparece em "Meus vídeos". Apagar o `oculto.txt` faz voltar.
-- `interface\` — a interface gráfica (servidor + tela). Agentes/IA em `interface\ias.mjs` + `interface\agente.mjs`
-  (Muse padrão pela fila local; Claude Code/Codex/Antigravity/Gemini opcionais — ver `.claude\docs\ias.md`);
-  perfis de canal em `interface\perfis.mjs` + `interface\publico\perfis.js` (ver `.claude\docs\perfis.md`).
-  `LICENSE` = AGPL-3.0 (upstream 2.0.0); `AGENTS.md`/`GEMINI.md` gerados por `motor\agentes.mjs` preservando o bloco do Eliel.
+- `interface\` — a interface gráfica (servidor + tela).
 - `fontes\` — biblioteca de fontes usada por todos os vídeos (+ `fontes.json`).
 - `projetos\video-<nome>\` — uma pasta por vídeo:
   - o vídeo original, `edicao.json` (ajustes desse vídeo), `palavras.json` (fala reconhecida),
@@ -246,12 +248,14 @@ Os detalhes de cada área ficam fora deste arquivo (para ele não pesar em todo 
 | Aprimorar voz | `.claude\docs\voz.md` |
 | Fontes, sons e músicas, temas da legenda | `.claude\docs\bibliotecas.md` |
 | Minha marca (Brand Kit) | `.claude\docs\marca.md` |
+| Perfis de canal (o padrão de cada canal para roteiro e vídeo: regras, modelo aprovado, arquivos fixos, "⭐ Guardar no perfil") | `.claude\docs\perfis.md` |
 | Editor de linha do tempo (🎬 Editor) e Editor de cenas do vídeo animado | `.claude\docs\editor-tela.md` |
 | Banco de mídia livre (fotos e vídeos sem direitos: Pexels, Pixabay, Openverse, Wikimedia) | `.claude\docs\midia.md` |
 | Thumbnail e Gravar narração | `.claude\docs\thumbnail-gravar.md` |
 | Área YouTube | `.claude\docs\youtube.md` |
 | Interface gráfica (servidor, janela, menu, "Editar agora", Importar biblioteca) | `.claude\docs\interface.md` |
-| Instalação | `.claude\docs\instalacao.md` |
+| Assistentes de IA (escolher, instalar e entrar na conta: Claude Code, Codex, Antigravity ou Gemini CLI) | `.claude\docs\ias.md` |
+| Instalação, Saúde do programa e botão Consertar, oficina, boas-vindas | `.claude\docs\instalacao.md` |
 | Atualizações (para quem já comprou) | `.claude\docs\atualizacao.md` |
 
 ### Regras da interface e do programa (resumo; detalhes em `.claude\docs\interface.md`)

@@ -8,10 +8,9 @@ rem tudo dentro de ( ) : o cmd lê o bloco inteiro antes de rodar, então a atua
   node -v >nul 2>nul || if exist "%ProgramFiles%\nodejs\node.exe" set "PATH=%ProgramFiles%\nodejs;%PATH%"
   node -v >nul 2>nul || if exist "%LOCALAPPDATA%\Programs\nodejs\node.exe" set "PATH=%LOCALAPPDATA%\Programs\nodejs;%PATH%"
   node -v >nul 2>nul || goto instalar
-  if not exist "node_modules\ffmpeg-static" goto instalar
-  rem atualização confirmada na tela que ainda não foi aplicada (ou que parou no meio): aplica antes de abrir
-  if exist "%APPDATA%\VolktraEditor\atualizacao\aplicar.json" node motor\atualizar.mjs --aplicar
-  if exist "%APPDATA%\VolktraEditor\atualizacao\aplicando.json" node motor\atualizar.mjs --aplicar
+  rem atualização que ficou pela metade ou biblioteca faltando: conserta mostrando o andamento e já abre o programa (sai com 10)
+  node motor\oficina.mjs --se-precisar --janela
+  if errorlevel 10 exit /b 0
   rem abre como programa: o servidor roda escondido e fecha junto com a janela (registro em %APPDATA%\VolktraEditor\servidor.log)
   node interface\servidor.mjs --janela
   if errorlevel 1 pause
@@ -20,8 +19,9 @@ rem tudo dentro de ( ) : o cmd lê o bloco inteiro antes de rodar, então a atua
 
 :instalar
 echo.
-echo  O VolktraEditor ainda não foi instalado neste computador.
-echo  Dê dois cliques em "Instalar VolktraEditor.bat" e depois abra de novo.
+echo  Falta o Node.js, o programa que roda o VolktraEditor.
 echo.
-pause
-exit /b 1
+choice /c SN /m " Instalar agora"
+if errorlevel 2 exit /b 1
+call "%~dp0Instalar VolktraEditor.bat"
+exit /b 0

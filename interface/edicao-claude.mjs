@@ -1,36 +1,32 @@
 // =====================================================================================
 // VolktraEditor — EDITAR PELA INTERFACE (botão "Editar agora")
-// O servidor chama o agente escolhido na tela (Muse padrão, pela fila local; ou Claude Code,
-// Codex, Antigravity e Gemini CLI do próprio usuário, via interface\ias.mjs), na pasta
-// principal, pedindo para editar video-<id>
-// seguindo o AGENTS.md/CLAUDE.md. O andamento é guardado em video-<id>\trabalho\claude.json
-// (a tela consulta por /api/projetos/<id>/edicao).
+// O servidor chama a IA escolhida pelo usuário (Claude Code, Codex, Antigravity ou Gemini CLI: interface\ias.mjs) em modo automático,
+// na pasta principal, pedindo para editar video-<id> seguindo o CLAUDE.md. O andamento é lido ao vivo (stream-json)
+// e guardado em video-<id>\trabalho\claude.json (a tela consulta por /api/projetos/<id>/edicao).
 //
 // - Um vídeo por vez (fila). Cancelar mata o processo.
-// - Permissões: Muse fila local; Claude ferramentas limitadas; Codex sandbox workspace-write;
-//   Antigravity (--dangerously-skip-permissions) e Gemini (--approval-mode yolo) rodam sem pedir
-//   aprovação no modo agente — declarado na tela/docs, por isso o padrão é o Muse.
+// - Permissões: cada IA tem as suas (interface\ias.mjs). Claude: só lê/escreve arquivos e roda "node", sem --dangerously-skip-permissions.
 // - O Claude não pode fazer perguntas (ninguém responde): decide e lista as dúvidas no resumo final.
 // =====================================================================================
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
+// QUAL IA faz o trabalho (Claude Code, Codex, Antigravity, Gemini CLI), modelo e esforço: interface\ias.mjs
+// (lá ficam também as permissões de cada uma: no Claude, só ler/escrever arquivos e rodar node)
 const MAX_ETAPAS = 300;
-// modelo e esforço que o usuário escolhe na tela: adaptadores e escolha em interface\ias.mjs
-import { resolver, infoIA, rodarIA, pararIA, nomeModelo, nomeEsforco } from './ias.mjs';
-import { escolhaAgente, detectarAgente, infoAgentes, nomeAgente, traduzirErroAgente, enfileirarMuse, aguardarMuse, cancelarMuse } from './agente.mjs';
+import { resolver, adaptador, iaInstalada, infoIA, rodarIA, pararIA, traduzirErroIA, nomeModelo, nomeEsforco, escolha as escolhaIA } from './ias.mjs';
 import { PASTA_PREMIUM } from '../motor/premium.mjs';
-import { blocoPerfil } from '../motor/perfis.mjs';
-import { lerPerfil as lerPerfilCanal, blocoVideoDoPerfil } from './perfis.mjs';
-import { blocoKit } from '../motor/kit-eliel.mjs';
+import { lerPerfil, blocoVideoDoPerfil } from './perfis.mjs';
+import { avisarWindows, tituloDo } from './avisos-windows.mjs';
 
 // opcoes (para usar o mesmo motor em outras tarefas, ex.: "Importar biblioteca" = criar um estilo novo):
 //   prefixo  pasta de cada trabalho em projetos\ (video-<id>, estilo-<id>)
 //   saida    arquivo que precisa existir no fim para dar "pronto" (video_editado.mp4, exemplo.mp4), ou função (id) => arquivo
 //            (cortes = cortes/cortes.json, carrossel = carrossel/carrossel.json)
-//   prompt   (id, ajuste, temSaida, estado) => texto do pedido para o agente
-//   aoTerminar (id, estado, { etapa }) => chamado quando o agente termina (antes de gravar o estado final)
+//   prompt   (id, ajuste, temSaida) => texto do pedido para o Claude
+//   tipo     nome do tipo no histórico de tempo/custo (ex.: 'perfil'); vazio = pelo prefixo ou pelo pedido
+//   aoTerminar (id, estado, { etapa }) => chamado quando a IA termina (antes de gravar o estado final)
 export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes = {}) {
   const PREFIXO = opcoes.prefixo || 'video-';
   const SAIDA = (id) => (typeof opcoes.saida === 'function' ? opcoes.saida(id) : opcoes.saida) || 'video_editado.mp4';
@@ -42,11 +38,11 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
   const arqEstado = (id) => path.join(pasta(id), 'trabalho', 'claude.json');
   // HISTÓRICO das edições (projetos/historico-claude.json): tempo, interações e custo equivalente de cada uma → previsão antes da próxima
   const ARQ_HIST = path.join(PROJETOS, 'historico-claude.json');
-  const tipoDe = (id) => { if (opcoes.tipo) return opcoes.tipo; if (PREFIXO !== 'video-') return PREFIXO.replace(/[-/\\]$/, ''); try { const p = JSON.parse(fs.readFileSync(path.join(pasta(id), 'pedido.json'), 'utf8')); return p.tipo === 'cortes' || p.tipo === 'carrossel' ? p.tipo : p.formato || p.tipo || 'video'; } catch { return 'video'; } };
+  const tipoDe = (id) => { if (opcoes.tipo) return opcoes.tipo; if (PREFIXO !== 'video-') return PREFIXO.replace(/-$/, ''); try { const p = JSON.parse(fs.readFileSync(path.join(pasta(id), 'pedido.json'), 'utf8')); return p.tipo === 'cortes' || p.tipo === 'carrossel' ? p.tipo : p.formato || p.tipo || 'video'; } catch { return 'video'; } };
   function anotarHistorico(id, e) {
     if (!e.inicio || !e.fim || e.cancelado) return;
     let h = []; try { h = JSON.parse(fs.readFileSync(ARQ_HIST, 'utf8')); } catch { }
-    h.push({ tipo: tipoDe(id), ajuste: !!e.ajuste, ok: e.status === 'pronto', segundos: Math.round((e.fim - e.inicio) / 1000), turnos: e.resultado?.turnos ?? null, custo: e.resultado?.custo ?? null, modelo: e.modelo || '', data: new Date(e.fim).toISOString().slice(0, 10) });
+    h.push({ tipo: tipoDe(id), ajuste: !!e.ajuste, ok: e.status === 'pronto', segundos: Math.round((e.fim - e.inicio) / 1000), turnos: e.resultado?.turnos ?? null, custo: e.resultado?.custo ?? null, tokens: e.resultado?.tokens ?? null, ia: e.ia || 'claude', modelo: e.modelo || '', data: new Date(e.fim).toISOString().slice(0, 10) });
     try { fs.writeFileSync(ARQ_HIST, JSON.stringify(h.slice(-300))); } catch { }
   }
   // 1ª vez: começa com as edições que já estão nos claude.json dos projetos (a atual e o "historico" de cada um)
@@ -65,10 +61,12 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
   /** previsão pela MEDIANA das últimas 8 edições que deram certo do mesmo tipo (edição completa e ajuste separados) */
   function previsto(id, ajuste = false) {
     let h = []; try { h = JSON.parse(fs.readFileSync(ARQ_HIST, 'utf8')); } catch { }
-    const tipo = tipoDe(id), mesmos = h.filter((x) => x.ok && x.tipo === tipo && !!x.ajuste === !!ajuste).slice(-8);
+    // só as da IA escolhida agora (cada uma tem o seu ritmo e o seu gasto; as antigas, sem "ia", são do Claude)
+    const ia = escolhaIA().ia;
+    const tipo = tipoDe(id), mesmos = h.filter((x) => x.ok && x.tipo === tipo && !!x.ajuste === !!ajuste && (x.ia || 'claude') === ia).slice(-8);
     if (!mesmos.length) return { tipo, n: 0 };
     const med = (k) => { const v = mesmos.map((x) => x[k]).filter((x) => typeof x === 'number').sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
-    return { tipo, n: mesmos.length, segundos: med('segundos'), turnos: med('turnos'), custo: med('custo') };
+    return { tipo, n: mesmos.length, segundos: med('segundos'), turnos: med('turnos'), custo: med('custo'), tokens: med('tokens') };
   }
   const gravar = (id) => {
     const e = trabalhos.get(id); if (!e) return;
@@ -78,8 +76,14 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
     if (trabalhos.has(id)) return trabalhos.get(id);
     try {
       const e = JSON.parse(fs.readFileSync(arqEstado(id), 'utf8'));
-      // servidor foi fechado no meio da edição (pedido do Muse na fila é retomado, não é erro)
-      if ((e.status === 'editando' || e.status === 'na-fila') && !e.filaMuse) Object.assign(e, { status: 'erro', erro: 'A edição foi interrompida (a interface foi fechada). Clique em "Tentar de novo".' });
+      // servidor foi fechado no meio da edição
+      if (e.status === 'editando' || e.status === 'na-fila') {
+        // na fila e nunca começada = "Tentar de novo"; começada (ou uma retomada que esperava a vez) = "Continuar de onde parou"
+        const comecou = e.status === 'editando' || !!e.retomada;
+        Object.assign(e, { status: 'erro', podeRetomar: comecou, erro: comecou
+          ? 'A tarefa foi interrompida (o programa foi fechado no meio). Clique em "Continuar de onde parou".'
+          : 'O programa foi fechado antes de chegar a vez desta tarefa, então ela não começou. Clique em "Tentar de novo".' });
+      }
       trabalhos.set(id, e);
       return e;
     } catch { return null; }
@@ -90,11 +94,23 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
     if (e.etapas.length > MAX_ETAPAS) e.etapas.splice(0, e.etapas.length - MAX_ETAPAS);
   };
 
-  // o agente escolhido está disponível? (Muse = fila local, sempre; os outros, CLI instalado)
-  const agenteDisponivel = (agente = escolhaAgente()) => detectarAgente(agente).instalado;
-  const claudeInstalado = agenteDisponivel; // nome antigo, usado por outras telas
+  // a IA escolhida está instalada? (cache em interface\ias.mjs)
+  const claudeInstalado = () => iaInstalada(escolhaIA().ia);
+
+  // VÁRIAS VOZES (história com personagens): o app já montou a narração (motor\personagens.mjs) ou diz à IA o que faltou
+  function promptVozes(id) {
+    let f = null; try { f = JSON.parse(fs.readFileSync(path.join(pasta(id), 'falas.json'), 'utf8')); } catch {}
+    const cmd = `node motor\\personagens.mjs --pasta video-${id}`;
+    return ['VÁRIAS VOZES: a história tem um áudio por personagem (pedido.personagens). Siga "Várias vozes" da skill video-animado. NÃO rode transcrever.mjs.',
+      ...(f ? [`O app JÁ montou a narração na ordem do roteiro: no edicao.json use "narracao": "${f.narracao}" e copie a "legenda" do pedido. O palavras.json já tem o texto certo`,
+        `e quem fala; ${cmd} --falas lista as falas com o tempo. Use "naFala": N nas cenas (em vez de "t") e mostre na tela quem está falando.`,
+        ...(f.faltando?.length || f.avisos?.length ? ['Leve estes avisos para a última mensagem:', ...(f.faltando || []).map((x) => `- falta o áudio da fala ${x.n}, ${x.nome}: «${x.txt}»`), ...(f.avisos || []).map((a) => '- ' + a)] : [])]
+      : ['A narração ainda NÃO foi montada: o roteiro não diz quem fala cada parte (ou não bateu com os áudios). Os textos que o Whisper ouviu em cada áudio estão em',
+        `trabalho\\vozes\\*.json. Escreva dialogo.txt na pasta do vídeo (uma fala por linha, "NOME: fala", na ordem da história, sem mudar o que foi falado) e rode ${cmd}.`])];
+  }
 
   function montarPrompt(id, ajuste, temSaida, est = {}) {
+    const variasVozes = (() => { try { return !!JSON.parse(fs.readFileSync(path.join(pasta(id), 'pedido.json'), 'utf8')).personagens?.lista?.length; } catch { return false; } })();
     const base = [
       'Você está rodando SOZINHO, chamado pelo botão "Editar agora" da interface do VolktraEditor.',
       'Não há ninguém para responder perguntas: nunca pergunte nada, decida da melhor forma e anote as dúvidas.',
@@ -104,12 +120,15 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
       'Use as skills do projeto: editar-video (roteiro geral), escutar-fala, motion-graphics, audio, video-tutorial, video-animado (pedido com tipo \"animado\": vídeo feito do zero) e, no fim, conferir-video.',
       'Pedido com tipo "cortes" (vídeo longo → vários curtos) ou "carrossel" (post em imagens): siga a skill com esse nome (cortes / carrossel) e o referencia.md da pasta dela.',
       'Vídeo animado: siga a seção "Estilo x roteiro" da skill video-animado. Com estilo escolhido, ele guia o vídeo inteiro, mas TUDO o que o roteiro',
-      'pedir a mais (cena 3D, giro, cards, tempos, textos, transições) também entra. Com "estilo": "livre", siga o roteiro momento a momento.',
+      'pedir a mais (cena 3D, giro, cards, tempos, textos, transições) também entra.',
       'No fim, confira item por item se cada pedido do roteiro aparece no vídeo; o que não deu para fazer vai na última mensagem.',
+      'NÃO MUDE O QUE O PROGRAMA JÁ FAZ (arquivos de motor\\ e interface\\: volume final -14 LUFS, padrões do topo do editar.mjs, conferir.mjs...) por causa',
+      'de um vídeo, de um ajuste ou de um perfil. Se o pedido esbarrar num limite do programa, faça o mais próximo no edicao.json e explique o limite',
+      'na última mensagem (o dono decide se o programa muda). Criar coisa nova continua valendo (cena do usuário em cenas\\, como a skill manda).',
       'Nunca deixe comando rodando em segundo plano para esperar depois: rode e espere terminar. O fim de um script é o código de saída',
       '(nunca procure "erro" no texto da saída: a fala do vídeo pode ter "erro"/"errou").',
       'Vídeo longo (mais de 10 min): para olhar o enquadramento use  node motor\\folha.mjs --pasta video-X --de <vídeo> --quadros 8  (rápido).',
-      ...(fs.existsSync(path.join(pasta(id), 'palavras.json')) ? [
+      ...(variasVozes ? promptVozes(id) : fs.existsSync(path.join(pasta(id), 'palavras.json')) ? [
         'A FALA JÁ FOI RECONHECIDA pelo app antes de te chamar: o palavras.json está pronto (trabalho\\transcricao.json diz de qual arquivo).',
         'NÃO rode transcrever.mjs de novo (a não ser que você troque o arquivo de onde sai a fala). Vá direto para conferir/corrigir o texto.',
       ] : []),
@@ -125,6 +144,20 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
     ];
     const ped = (() => { try { return JSON.parse(fs.readFileSync(path.join(pasta(id), 'pedido.json'), 'utf8')); } catch { return {}; } })();
     const ehCortes = ped.tipo === 'cortes';
+    // ESTILO LIVRE: o usuário é o diretor. Executar exatamente o que ele descreveu e provar isso no livre-checklist.md
+    if (ped.estilo === 'livre') base.push(
+      'ESTILO LIVRE (pedido.estilo = "livre"): o usuário é o DIRETOR e o roteiro é a planta do vídeo. Execute EXATAMENTE o que ele descreveu',
+      '(skill video-animado, "Estilo x roteiro", item 2): cada momento vira cena(s) no edicao.json, NA ORDEM e NO TEMPO pedidos (sem narração: "dur" para',
+      'bater os tempos, conferido com --tempos; com narração: na frase que fala daquilo). Não troque um pedido por uma ideia "melhor", não junte nem pule',
+      'momentos e não ponha cenas suas no meio que mudem o que ele pediu. Você só decide o que ele NÃO disse (e do jeito que combine com o que ele disse).',
+      ...(Array.isArray(ped.momentos) && ped.momentos.length ? ['MOMENTOS que ele marcou na tela (pedido.momentos; valem junto com o roteiro):',
+        ...ped.momentos.map((m, i) => `  ${i + 1}. ${m.de || m.ate ? `[${m.de || '?'}–${m.ate || '?'}] ` : ''}${m.texto}`)] : []),
+      'Antes do render final, escreva trabalho\\livre-checklist.md: uma linha por momento/pedido, com o tempo no vídeo e [feito] ou [feito diferente: por quê]',
+      'ou [não deu: por quê]. Confira na folha (folha.mjs --de final) antes de marcar [feito]. Na última mensagem, resuma essa lista (o que não foi [feito] primeiro).');
+    // PERFIL DO CANAL: o vídeo segue o padrão do canal (interface\perfis.mjs; projetos\perfis\<id>\)
+    const perfil = ped.perfilCanal ? lerPerfil(ped.perfilCanal) : null;
+    if (perfil) base.push('', ...blocoVideoDoPerfil(perfil, ped), '');
+    else if (ped.perfilCanal) base.push(`O pedido cita o perfil de canal "${ped.perfilCanal}", mas ele não existe mais: siga só o pedido e avise no fim.`);
     // modelo pronto do Kit Premium escolhido no formulário (premium\\modelos\\<id>.json = edição por área; premium\\carrossel\\<id>.json = carrossel)
     const arqModelo = ped.modelo ? ['modelos', 'carrossel'].map((d) => path.join(PASTA_PREMIUM, d, ped.modelo + '.json')).find((f) => fs.existsSync(f)) : null;
     if (arqModelo && ped.tipo === 'carrossel') base.push(
@@ -162,7 +195,12 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
       ? [`O vídeo da pasta projetos\\video-${id} JÁ FOI EDITADO. O usuário pediu este ajuste:`, `«${ajuste}»`,
         'Leia o edicao.json atual. PRIMEIRO veja se esse ajuste já está feito (no edicao.json e no video_editado.mp4, olhando os quadros com folha.mjs --de final).',
         'Se JÁ estiver feito, não gere o vídeo de novo: só confira (skill conferir-video) e diga que já estava assim.',
-        'Se não estiver, faça o ajuste (no edicao.json ou no que for preciso, sempre seguindo o CLAUDE.md) e gere o video_editado.mp4 de novo.']
+        'Se não estiver, faça o ajuste (no edicao.json ou no que for preciso, sempre seguindo o CLAUDE.md) e gere o video_editado.mp4 de novo.',
+        ...(est.guardarNoPerfil && perfil ? [
+          `O usuário marcou "⭐ Guardar no perfil": este ajuste passa a valer para TODOS os próximos vídeos do canal «${perfil.nome}».`,
+          'Depois de fazer o ajuste, escreva em trabalho\\regra-perfil.txt a REGRA GERAL em 1 ou 2 frases, no imperativo, sem citar o conteúdo deste vídeo',
+          '(ex.: o pedido "abaixa a música, tá alta" vira "Música fixa em 3% o vídeo todo"). Se a regra contradiz uma regra antiga do canal, diga qual na',
+          'última mensagem (a nova vale; o app troca o modelo aprovado do canal por este vídeo).'] : [])]
       : temSaida
       ? [`O vídeo da pasta projetos\\video-${id} JÁ ESTÁ PRONTO (o resultado já existe: video_editado.mp4, ou a pasta cortes\\ ou carrossel\\). NÃO refaça a edição:`,
         'só VALIDE se está ok — siga a skill conferir-video (conferir.mjs + folha.mjs --de final) e compare com o pedido.json, o roteiro.txt e o CLAUDE.md.',
@@ -181,28 +219,36 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
       'o que foi feito, os trechos da legenda com dúvida (com o tempo) e os avisos (vídeo de baixa resolução, conteúdo de terceiros,',
       'dados pessoais na tela). Se não conseguir terminar, explique o motivo em uma frase simples.',
     ];
-    let perfil = '', perfilCanal = [];
-    try {
-      const pedAtual = JSON.parse(fs.readFileSync(path.join(pasta(id), 'pedido.json'), 'utf8'));
-      perfil = blocoPerfil(pedAtual.perfil);
-      if (pedAtual.perfilCanal) perfilCanal = blocoVideoDoPerfil(lerPerfilCanal(pedAtual.perfilCanal), pedAtual);
-    } catch {}
-    const kit = blocoKit();
-    const guardar = est.guardarNoPerfil && ajuste ? [
-      'O usuário marcou "⭐ Guardar no perfil": este ajuste passa a valer para TODOS os próximos vídeos do canal.',
-      'Depois de fazer o ajuste, escreva em trabalho\\regra-perfil.txt a REGRA GERAL em 1 ou 2 frases, no imperativo, sem citar o conteúdo deste vídeo',
-      '(ex.: o pedido "abaixa a música, tá alta" vira "Música fixa em 3% o vídeo todo"). Se a regra contradiz uma regra antiga do canal, diga qual na',
-      'última mensagem (a nova vale; o app troca o modelo aprovado do canal por este vídeo).',
-    ] : [];
-    return [...base, ...(perfilCanal.length ? ['', ...perfilCanal] : []), ...(perfil ? ['', perfil] : []),
-      ...(kit ? ['', kit] : []), ...(guardar.length ? ['', ...guardar] : []), '', ...tarefa, '', ...fim].join('\n');
+    return [...base, '', ...tarefa, '', ...fim].join('\n');
   }
+
+  // CONTINUAR DE ONDE PAROU (limite de uso da conta, programa fechado, cancelado): o que a IA já tinha feito, para não começar do zero.
+  // Claude com o id da conversa = --resume (ele lembra de tudo) + o pedido curto; sem ele (outra IA, conversa sumiu) = pedido inteiro + este bloco.
+  const MARCA_RETOMAR = '↻ Continuar de onde parou'; // as etapas antes desta linha são da vez anterior (já estão em retomada.feito)
+  function blocoRetomada(r, curto) {
+    const feito = (r.feito || []).map((x) => `- ${x}`);
+    const regras = [
+      'NÃO comece do zero. Antes de tudo, olhe o que já existe nos arquivos (a pasta do trabalho e o que as etapas citam) e continue do passo em que parou.',
+      'Não refaça o que já está pronto e não crie de novo o que já existe: um estilo, cena, modelo ou arquivo que você já criou continua com o MESMO id/nome',
+      '(nunca crie um segundo). Se um arquivo ficou pela metade (ex.: um render cortado, um JSON incompleto), termine ou corrija ele.',
+      'Comando de render/transcrição que parou no meio: rode o mesmo de novo (o motor continua de onde parou).',
+    ];
+    if (curto) return [`A tarefa parou no meio (${r.motivo || 'interrompida'}). Agora dá para continuar.`, ...regras,
+      'Siga o pedido original desta conversa até o fim, inclusive a última mensagem para o usuário.'].join('\n');
+    return ['CONTINUANDO UMA TAREFA QUE PAROU NO MEIO' + (r.motivo ? ` (motivo: ${r.motivo})` : '') + '.',
+      ...(feito.length ? ['O que já tinha sido feito antes de parar (as últimas etapas, em ordem):', ...feito] : []), ...regras,
+      'O pedido original vem a seguir.', ''].join('\n');
+  }
+  // resumo das etapas de uma tarefa (para a próxima continuar): o que a IA disse e fez, sem as linhas do sistema
+  const resumoFeito = (e) => [...(e.retomada?.feito || []), ...(e.etapas || []).slice(e.retomada ? (e.etapas || []).findLastIndex((x) => x.texto === MARCA_RETOMAR) + 1 : 0).filter((x) => x.tipo === 'claude' || x.tipo === 'acao')
+    .map((x) => String(x.texto).replace(/\s+/g, ' ').slice(0, 220))].slice(-40);
 
   // frase amigável para cada ferramenta que o Claude usa
   function descreverFerramenta(nome, inp = {}) {
     const cmd = String(inp.command || '');
     const arq = inp.file_path ? path.basename(inp.file_path) : '';
     if (/transcrever\.mjs/.test(cmd)) return 'Reconhecendo a fala (Whisper)';
+    if (/personagens\.mjs/.test(cmd)) return /--falas/.test(cmd) ? 'Vendo o tempo de cada fala' : 'Montando as vozes dos personagens';
     if (/tutorial\.mjs/.test(cmd)) return /--ate\s+tela/.test(cmd) ? 'Juntando a gravação de tela' : 'Gerando o vídeo tutorial';
     if (/animado\.mjs/.test(cmd)) return /--previa/.test(cmd) ? 'Desenhando a prévia das cenas' : /--tempos/.test(cmd) ? 'Calculando o tempo das cenas' : /--t\s/.test(cmd) ? 'Olhando um quadro de perto' : 'Desenhando o vídeo animado';
     if (/fundo\.mjs/.test(cmd)) return /--previa/.test(cmd) ? 'Olhando a prévia do fundo novo' : 'Trocando o fundo / escondendo o rosto';
@@ -227,9 +273,7 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
     return nome;
   }
 
-  function traduzirErro(txt, agente = escolhaAgente()) {
-    return traduzirErroAgente(agente, txt) || 'A edição parou sem explicar o motivo.';
-  }
+  const traduzirErro = (ia, txt) => traduzirErroIA(ia, txt) || 'A edição parou sem explicar o motivo.';
 
   function proximo() {
     if (rodando || !fila.length) return;
@@ -242,7 +286,7 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
     // a parte pesada e sem IA (juntar vídeos + reconhecer a fala) roda ANTES, pelo próprio app:
     // o Claude não fica esperando (e gastando) enquanto o Whisper trabalha
     prepararFala(id, e).then((ok) => (ok && !e.cancelado ? prepararFundo(id, e) : ok)).then((ok) => {
-      if (ok && !e.cancelado) return chamarAgente(id, e);
+      if (ok && !e.cancelado) return chamarClaude(id, e);
       rodando = null;
       e.fim = Date.now();
       if (e.cancelado) Object.assign(e, { status: 'erro', erro: 'Edição cancelada. O reconhecimento da fala continua de onde parou na próxima vez.' });
@@ -267,12 +311,46 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
     });
   }
 
+  /** andamento do reconhecimento da fala (linhas PROGRESSO do transcrever.mjs): barra da tela + uma linha a cada 10% */
+  function progressoFala(id, e) {
+    let ultimoMarco = -1;
+    const min = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.round(s % 3600 / 60)).padStart(2, '0')} min` : s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+    return (l) => {
+      const m = l.match(/^PROGRESSO (\{.*\})$/); if (!m) return;
+      let d; try { d = JSON.parse(m[1]); } catch { return; }
+      const pct = Math.floor(d.feitos / Math.max(1, d.total) * 100);
+      e.progresso = { etapa: 'fala', pct, ...d };
+      // uma linha a cada 10% (a barra da tela usa e.progresso)
+      if (Math.floor(pct / 10) > ultimoMarco) {
+        ultimoMarco = Math.floor(pct / 10);
+        etapa(e, 'sistema', `Reconhecendo a fala: ${pct}% (${min(d.segundosVideo)} de ${min(d.duracao)})${d.restante ? ` · falta ~${min(d.restante)}` : ''}`);
+      }
+      gravar(id);
+    };
+  }
+
+  /** várias vozes: reconhece cada áudio, corta e monta a narração na ordem do roteiro (motor\personagens.mjs, sem IA) */
+  async function prepararVozes(id, e, P) {
+    etapa(e, 'acao', 'Montando as vozes dos personagens na ordem do roteiro (no seu computador, sem IA)'); gravar(id);
+    fs.rmSync(path.join(P, 'falas.json'), { force: true }); // só vale a montagem desta vez
+    const r = await rodarMotor(id, e, 'personagens.mjs', ['--pasta', P], progressoFala(id, e));
+    delete e.progresso;
+    if (e.cancelado) return false;
+    if (r.codigo === 1 || r.codigo === -1) { e.erro = 'Não consegui montar as vozes dos personagens: ' + r.ultimas.slice(-3).join(' ').slice(0, 400); return false; }
+    if (r.codigo !== 0) { etapa(e, 'sistema', r.codigo === 3 ? 'O roteiro não diz quem fala cada parte: a IA vai organizar as falas.' : r.codigo === 2 ? 'Faltam áudios dos personagens.' : 'As falas não bateram com o roteiro: a IA vai organizar.'); gravar(id); return true; }
+    let f = null; try { f = JSON.parse(fs.readFileSync(path.join(P, 'falas.json'), 'utf8')); } catch {}
+    if (f) etapa(e, 'sistema', `Vozes montadas: ${f.falas.length} falas de ${new Set(f.falas.map((x) => x.quem)).size} vozes.${f.faltando.length ? ` Falta o áudio de ${f.faltando.length} fala(s).` : ''} Agora a IA monta as cenas.`);
+    for (const a of f?.avisos || []) etapa(e, 'sistema', a);
+    gravar(id); return true;
+  }
+
   /** juntar vídeos e reconhecer a fala (só nos formatos com fala de vídeo: cortes, somente vídeo, vídeo + narração) */
   async function prepararFala(id, e) {
     if (PREFIXO !== 'video-' || opcoes.prompt) return true;
     const P = pasta(id);
     let p; try { p = JSON.parse(fs.readFileSync(path.join(P, 'pedido.json'), 'utf8')); } catch { return true; }
     const formato = p.tipo === 'cortes' ? 'cortes' : p.formato;
+    if (formato === 'animado' && p.personagens?.lista?.length) return prepararVozes(id, e, P);
     if (!['cortes', 'somente-video', 'video-narracao'].includes(formato)) return true;
     if (p.animado) { // cortes em pé de um vídeo ANIMADO: a fala vem da narração do próprio animado (motor\cortes-animado.mjs)
       etapa(e, 'acao', 'Preparando o vídeo animado (fala e vídeo pronto, sem reconhecer de novo)'); gravar(id);
@@ -309,24 +387,11 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
     }
     const retomando = fs.existsSync(path.join(P, 'trabalho', 'transcricao-parcial.json'));
     etapa(e, 'acao', retomando ? 'Reconhecendo a fala (Whisper) — continuando de onde parou' : 'Reconhecendo a fala (Whisper, no seu computador)'); gravar(id);
-    let ultimoMarco = -1;
-    const min = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.round(s % 3600 / 60)).padStart(2, '0')} min` : s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
-    const r = await rodarMotor(id, e, 'transcrever.mjs', ['--pasta', P, '--video', fonte, ...(opcoes.dispositivoFala ? ['--dispositivo', opcoes.dispositivoFala()] : [])], (l) => {
-      const m = l.match(/^PROGRESSO (\{.*\})$/); if (!m) return;
-      let d; try { d = JSON.parse(m[1]); } catch { return; }
-      const pct = Math.floor(d.feitos / Math.max(1, d.total) * 100);
-      e.progresso = { etapa: 'fala', pct, ...d };
-      // uma linha a cada 10% (a barra da tela usa e.progresso)
-      if (Math.floor(pct / 10) > ultimoMarco) {
-        ultimoMarco = Math.floor(pct / 10);
-        etapa(e, 'sistema', `Reconhecendo a fala: ${pct}% (${min(d.segundosVideo)} de ${min(d.duracao)})${d.restante ? ` · falta ~${min(d.restante)}` : ''}`);
-      }
-      gravar(id);
-    });
+    const r = await rodarMotor(id, e, 'transcrever.mjs', ['--pasta', P, '--video', fonte, ...(opcoes.dispositivoFala ? ['--dispositivo', opcoes.dispositivoFala()] : [])], progressoFala(id, e));
     delete e.progresso;
     if (e.cancelado) return false;
     if (r.codigo !== 0) { e.erro = 'O reconhecimento da fala parou: ' + r.ultimas.slice(-3).join(' ').slice(0, 400); return false; }
-    etapa(e, 'sistema', formato === 'cortes' ? 'Fala reconhecida.' : `Fala reconhecida. Agora o ${nomeAgente(e.agente || escolhaAgente())} escolhe e monta.`); gravar(id);
+    etapa(e, 'sistema', formato === 'cortes' ? 'Fala reconhecida.' : 'Fala reconhecida. Agora a IA escolhe e monta.'); gravar(id);
     return formato === 'cortes' ? prepararImagem(id, e, P, fonte) : true;
   }
 
@@ -352,7 +417,7 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
     });
     delete e.progresso;
     if (e.cancelado) return false;
-    etapa(e, 'sistema', r.codigo === 0 ? `Fundo e rosto prontos. Agora o ${nomeAgente(e.agente || escolhaAgente())} monta a edição.` : 'Não consegui trocar o fundo/esconder o rosto: ' + r.ultimas.slice(-2).join(' ').slice(0, 300)); gravar(id);
+    etapa(e, 'sistema', r.codigo === 0 ? 'Fundo e rosto prontos. Agora a IA monta a edição.' : 'Não consegui trocar o fundo/esconder o rosto: ' + r.ultimas.slice(-2).join(' ').slice(0, 300)); gravar(id);
     return true;
   }
 
@@ -372,76 +437,69 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
     });
     delete e.progresso;
     if (e.cancelado) return false;
-    etapa(e, 'sistema', r.codigo === 0 ? `Imagem medida. Agora o ${nomeAgente(e.agente || escolhaAgente())} escolhe e monta.` : 'Não consegui medir a imagem (segue só com a fala e o áudio).'); gravar(id);
+    etapa(e, 'sistema', r.codigo === 0 ? 'Imagem medida. Agora a IA escolhe e monta.' : 'Não consegui medir a imagem (segue só com a fala e o áudio).'); gravar(id);
     return true;
   }
 
-  function chamarAgente(id, e) {
-    const agente = e.agente || escolhaAgente();
-    const nome = nomeAgente(agente);
-    etapa(e, 'sistema', agente === 'muse' ? 'Pedido na fila do Muse...' : `Chamando o ${nome}...`);
+  function chamarClaude(id, e) {
+    const ia = e.ia || escolhaIA().ia, A = adaptador(ia);
+    etapa(e, 'sistema', `Chamando o ${A.nome}...`);
     gravar(id);
 
-    const saidaAntes = (() => { try { return fs.statSync(path.join(pasta(id), SAIDA(id))).mtimeMs; } catch { return 0; } })();
-    let prompt = (opcoes.prompt || montarPrompt)(id, e.ajuste, saidaAntes > 0, e);
-    if (agente === 'muse') prompt = [
-      'Leia o AGENTS.md e o CLAUDE.md da raiz deste projeto e siga os guias em .claude/skills/ (arquivos SKILL.md) citados no pedido.',
-      'Trabalhe só dentro da pasta do VolktraEditor. Para comandos, use só "node" (scripts do motor).', '', prompt,
-    ].join('\n');
-
-    const finalizar = (resultado, stderr = '') => {
-      rodando = null;
-      const agora = (() => { try { return fs.statSync(path.join(pasta(id), SAIDA(id))).mtimeMs; } catch { return 0; } })();
-      const gerou = agora > saidaAntes;
-      e.fim = Date.now();
-      e.refeito = gerou;
-      e.resultado = resultado;
-      if (e.cancelado) Object.assign(e, { status: 'erro', erro: 'Edição cancelada.' });
-      else if (resultado?.ok && agora > 0) { e.status = 'pronto'; e.resumo = resultado.texto; }
-      else {
-        e.status = 'erro';
-        e.resumo = resultado?.texto || null;
-        e.erro = traduzirErro(resultado?.ok ? (resultado.texto || `O ${nome} terminou, mas o ${SAIDA(id)} não foi gerado.`)
-          : (resultado?.texto || stderr || 'sem resposta'), agente);
-      }
-      etapa(e, 'sistema', e.status !== 'pronto' ? 'A edição parou.' : gerou ? (opcoes.textoPronto || 'Vídeo pronto!') : 'Conferido: o vídeo já estava ok (não precisou refazer).');
-      try { opcoes.aoTerminar?.(id, e, { etapa: (texto) => etapa(e, 'sistema', texto) }); } catch (err) { etapa(e, 'sistema', 'Aviso: ' + err.message); }
-      gravar(id);
-      anotarHistorico(id, e);
-      atualizarPedido(id, e.status);
-      proximo();
-    };
-
-    // Muse: fila local (projetos/fila-muse) — ele processa e grava o resultado
-    if (agente === 'muse') {
-      const filaId = enfileirarMuse({ tipo: 'edicao', projeto: pasta(id), saida: SAIDA(id), prompt });
-      e.filaMuse = filaId;
-      e.saidaAntes = saidaAntes;
-      rodando = { id, proc: null, filaMuse: filaId };
-      gravar(id);
-      aguardarMuse(filaId, { cancelado: () => !!e.cancelado, aoProgresso: (texto) => { etapa(e, 'agente', texto); gravar(id); } })
-        .then((r) => finalizar({ ok: true, texto: r.texto || 'Pronto.', custo: null, turnos: null }))
-        .catch((err) => finalizar({ ok: false, texto: err.message === 'cancelado' ? '' : err.message, custo: null, turnos: null }));
-      return;
-    }
-
-    // CLI (Claude/Codex/Antigravity/Gemini): adaptador de ias.mjs, andamento normalizado
-    const { proc, fim } = rodarIA({ ia: agente, modo: 'agente', prompt, cwd: RAIZ,
-      modelo: e.modelo || '', esforco: e.esforco || '',
+    // continuando: a "saída de antes" é a da 1ª vez (o exemplo.mp4/vídeo pode ter saído na vez que parou), e a tarefa é a mesma
+    const r0 = e.retomada, sessao = r0?.sessao && A.retoma ? r0.sessao : '';
+    const antes = e.saidaAntes ??= r0 ? r0.saidaAntes : (() => { try { return fs.statSync(path.join(pasta(id), SAIDA(id))).mtimeMs; } catch { return 0; } })();
+    if (r0) etapa(e, 'sistema', sessao ? 'Continuando de onde parou (a IA lembra da conversa anterior).' : 'Continuando de onde parou (a IA recebe a lista do que já foi feito).');
+    const pedidoOriginal = (opcoes.prompt || montarPrompt)(id, e.ajuste, antes > 0, e);
+    const prompt = !r0 ? pedidoOriginal : sessao ? blocoRetomada(r0, true) : blocoRetomada(r0, false) + pedidoOriginal;
+    // o pedido vai pela entrada (sem problema de aspas); cada IA tem o seu jeito de chamar e de contar o andamento (interface\ias.mjs)
+    const { proc, fim } = rodarIA({ ia, modo: 'agente', cwd: RAIZ, modelo: e.modelo || '', esforco: e.esforco || '', sessao, prompt,
       aoEvento(ev) {
-        if (ev.tipo === 'init') etapa(e, 'sistema', `${nome} conectado${ev.modelo ? ` (${ev.modelo})` : ''}`);
-        else if (ev.tipo === 'mensagem' && ev.texto?.trim()) etapa(e, 'agente', ev.texto.trim());
+        if (ev.tipo === 'init') { if (ev.sessao) e.sessao = ev.sessao; etapa(e, 'sistema', `${A.nome} conectado${ev.modelo ? ` (${ev.modelo})` : ''}`); }
+        else if (ev.tipo === 'mensagem') etapa(e, 'claude', ev.texto);
         else if (ev.tipo === 'ferramenta') etapa(e, 'acao', descreverFerramenta(ev.nome, ev.input));
-        else if (ev.tipo === 'tokens') e.tokens = { entrada: ev.entrada, saida: ev.saida, cache: ev.cache, total: ev.total };
-        else if (ev.tipo === 'limite') e.limiteConta = ev.janelas;
-        else if (ev.tipo === 'erro' && ev.texto) etapa(e, 'sistema', ev.texto);
+        else if (ev.tipo === 'erro' && ev.texto) etapa(e, 'sistema', `${A.curto}: ${String(ev.texto).slice(0, 300)}`);
+        else if (ev.tipo === 'tokens') e.tokens = ev.total; // a tela lê a cada 1,5 s
+        else return;
         gravar(id);
       } });
     rodando = { id, proc };
     fim.then((r) => {
+      e.resultado = { ok: r.ok, texto: r.texto, custo: r.custo, turnos: r.turnos, tokens: r.tokens?.total ?? null };
+      if (r.tokens?.total) e.tokens = r.tokens.total;
       if (r.negados?.length) e.negados = r.negados;
-      finalizar({ ok: r.ok, texto: r.texto || (r.erros || []).join('\n'), custo: r.custo, turnos: r.turnos, tokens: r.tokens },
-        r.stderr || (r.erros || []).join('\n') || `código ${r.codigo}`);
+      const stderr = [...r.erros, r.stderr].filter(Boolean).join('\n'), codigo = r.codigo;
+      if (r.sessao) e.sessao = r.sessao;
+      rodando = null;
+      // a conversa anterior não existe mais (apagada, outro computador): continua pela lista do que já foi feito
+      if (sessao && !r.ok && !e.cancelado && /no conversation found|session[^\n]{0,30}not found|could not (find|resume)/i.test([stderr, r.texto].join('\n'))) {
+        etapa(e, 'sistema', 'Não achei a conversa anterior: continuando pelo que já está nos arquivos.');
+        delete e.retomada.sessao; gravar(id);
+        return chamarClaude(id, e);
+      }
+      const agora = (() => { try { return fs.statSync(path.join(pasta(id), SAIDA(id))).mtimeMs; } catch { return 0; } })();
+      const gerou = agora > antes;
+      e.fim = Date.now();
+      e.refeito = gerou;
+      // já existia e o Claude só conferiu (estava ok / o ajuste já estava feito) = pronto também
+      if (e.cancelado) Object.assign(e, { status: 'erro', erro: 'Edição cancelada.', podeRetomar: true });
+      else if (e.resultado?.ok && agora > 0) { e.status = 'pronto'; e.resumo = e.resultado.texto; }
+      else {
+        e.status = 'erro';
+        e.podeRetomar = true; // parou no meio (limite da conta, erro): dá para continuar de onde parou
+        if (r.limite) e.limite = r.limite;
+        e.resumo = e.resultado?.texto || null;
+        e.erro = traduzirErro(ia, e.resultado?.ok ? (e.resultado.texto || `O ${A.nome} terminou, mas o ${SAIDA(id)} não foi gerado.`)
+          : [stderr, e.resultado?.texto].filter(Boolean).join('\n') || `código ${codigo}`);
+      }
+      etapa(e, 'sistema', e.status !== 'pronto' ? 'A edição parou.' : gerou ? (opcoes.textoPronto || 'Vídeo pronto!') : 'Conferido: o vídeo já estava ok (não precisou refazer).');
+      try { opcoes.aoTerminar?.(id, e, { etapa: (t) => etapa(e, 'sistema', t) }); } catch (err) { etapa(e, 'sistema', 'Aviso: ' + err.message); }
+      if (!e.cancelado) avisarWindows(e.status === 'pronto' ? `${(opcoes.textoPronto || 'Vídeo pronto!').replace(/!$/, '')}: ${tituloDo(pasta(id))}` : `Parou: ${tituloDo(pasta(id))}`,
+        e.status === 'pronto' ? 'Abra o VolktraEditor para conferir.' : e.erro || 'Abra o VolktraEditor para ver o que houve.');
+      gravar(id);
+      anotarHistorico(id, e);
+      atualizarPedido(id, e.status);
+      proximo();
     });
   }
 
@@ -450,76 +508,50 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
     try { const p = JSON.parse(fs.readFileSync(arq, 'utf8')); p.status = status; fs.writeFileSync(arq, JSON.stringify(p, null, 1), 'utf8'); } catch {}
   }
 
-  /** servidor reiniciou no meio de uma edição do Muse? volta a acompanhar a fila */
-  function retomar() {
-    let retomados = 0;
-    try {
-      for (const d of fs.readdirSync(PROJETOS, { withFileTypes: true })) {
-        if (!d.isDirectory() || !d.name.startsWith(PREFIXO)) continue;
-        const id = d.name.slice(PREFIXO.length);
-        const e = ler(id);
-        const retomavel = e && e.filaMuse && (e.status === 'editando' || (e.status === 'erro' && /interrompida/.test(e.erro || '')));
-        if (!retomavel || rodando?.id === id || fila.includes(id)) continue;
-        e.status = 'editando'; delete e.erro;
-        rodando = { id, proc: null, filaMuse: e.filaMuse };
-        etapa(e, 'sistema', 'Servidor reiniciou: retomando o acompanhamento do Muse.');
-        gravar(id);
-        const saidaAntes = e.saidaAntes || 0;
-        aguardarMuse(e.filaMuse, { cancelado: () => !!e.cancelado, aoProgresso: (texto) => { etapa(e, 'agente', texto); gravar(id); } })
-          .then((r) => finalizarRetomado(id, e, { ok: true, texto: r.texto || 'Pronto.' }, saidaAntes))
-          .catch((err) => finalizarRetomado(id, e, { ok: false, texto: err.message === 'cancelado' ? '' : err.message }, saidaAntes));
-        retomados++;
-      }
-    } catch {}
-    return retomados;
-  }
-  function finalizarRetomado(id, e, resultado, saidaAntes) {
-    rodando = null;
-    const agora = (() => { try { return fs.statSync(path.join(pasta(id), SAIDA(id))).mtimeMs; } catch { return 0; } })();
-    e.fim = Date.now(); e.refeito = agora > saidaAntes; e.resultado = resultado;
-    if (e.cancelado) Object.assign(e, { status: 'erro', erro: 'Edição cancelada.' });
-    else if (resultado?.ok && agora > 0) { e.status = 'pronto'; e.resumo = resultado.texto; }
-    else { e.status = 'erro'; e.resumo = resultado?.texto || null; e.erro = traduzirErro(resultado?.texto || 'sem resposta', 'muse'); }
-    etapa(e, 'sistema', e.status !== 'pronto' ? 'A edição parou.' : 'Vídeo pronto!');
-    gravar(id); anotarHistorico(id, e); atualizarPedido(id, e.status); proximo();
-  }
-
   return {
     claudeInstalado,
-    retomar,
     /** tem edição rodando ou na fila? (o programa não fecha no meio dela) */
     ocupado: () => !!rodando || fila.length > 0,
-    infoClaude: () => { const info = infoAgentes(); const atual = info.agentes[info.agente];
-      const ia = infoIA(info.agente === 'muse' ? '' : info.agente);
-      return { ...info, ...ia, agente: info.agente, agentes: info.agentes,
-        instalado: atual.instalado, versao: atual.versao }; },
+    infoClaude: infoIA,
     // estado para a tela (com a posição na fila)
     estado(id) {
       const e = ler(id); if (!e) return null;
       return { ...e, posicaoFila: e.status === 'na-fila' ? fila.indexOf(id) + 1 + (rodando ? 1 : 0) : 0, previsto: ['editando', 'na-fila'].includes(e.status) ? previsto(id, !!e.ajuste) : null };
     },
     previsto,
+    /** o texto que a IA receberia agora (para conferir/testar o pedido sem chamar a IA) */
+    textoDoPedido(id, ajuste = '', extra = {}) {
+      const temSaida = fs.existsSync(path.join(pasta(id), SAIDA(id)));
+      return (opcoes.prompt || montarPrompt)(id, String(ajuste || ''), temSaida, extra);
+    },
     status(id) { const e = ler(id); return e?.status || null; },
     /** esquece o estado guardado em memória (projeto ou cortes excluídos); não mexe em edição rodando/na fila */
     esquecer(id) { if (rodando?.id === id || fila.includes(id)) return false; trabalhos.delete(id); return true; },
     // extra = { guardarNoPerfil } (ajuste que também vira regra do perfil do canal)
     iniciar(id, ajuste = '', modeloPedido = '', esforcoPedido = '', extra = {}) {
-      const agentePedido = escolhaAgente();
       // vale o que o usuário escolheu na hora do pedido (vazio = a escolha guardada da tela)
-      const { modelo, esforco } = resolver(modeloPedido, esforcoPedido, agentePedido);
+      const { ia, modelo, esforco } = resolver(modeloPedido, esforcoPedido);
       if (!fs.existsSync(path.join(pasta(id), 'pedido.json')) && !fs.existsSync(path.join(pasta(id), 'edicao.json'))) throw new Error('Essa pasta não tem pedido.json.');
       const atual = ler(id);
       if (atual && (atual.status === 'editando' || atual.status === 'na-fila')) throw new Error('Esse vídeo já está sendo editado.');
-      const agente = escolhaAgente();
-      if (!agenteDisponivel(agente)) throw new Error(`Não encontrei o ${nomeAgente(agente)} neste computador. Instale ele ou troque o agente no menu lateral.`);
+      if (!iaInstalada(ia)) throw new Error(traduzirErroIA(ia, 'ENOENT'));
       const historico = atual?.historico || [];
       if (atual?.fim) historico.push({ inicio: atual.inicio, fim: atual.fim, status: atual.status, ajuste: atual.ajuste || null });
-      const e = { status: 'na-fila', pedidoEm: Date.now(), agente, ajuste: String(ajuste || '').trim().slice(0, 2000) || null,
-        ...(extra.guardarNoPerfil && String(ajuste || '').trim() ? { guardarNoPerfil: true } : {}),
-        modelo: modelo || null, esforco: esforco || null, etapas: [], historico: historico.slice(-20) };
+      // CONTINUAR DE ONDE PAROU: mesma tarefa (mesmo ajuste), com o que já foi feito e o id da conversa (se for a mesma IA)
+      const retomar = !!extra.retomar && atual?.status === 'erro' && !!atual.podeRetomar;
+      if (retomar) ajuste = atual.ajuste || '';
+      const retomada = retomar ? {
+        feito: resumoFeito(atual), motivo: String(atual.erro || '').split('\n')[0].slice(0, 200),
+        sessao: (atual.ia || 'claude') === ia ? atual.sessao || atual.retomada?.sessao || null : null,
+        // o resultado já existia ANTES da tarefa que parou? (decide o pedido: criar x só conferir)
+        // (parou antes de chamar a IA: o arquivo ainda é o de antes)
+        saidaAntes: atual.saidaAntes ?? (() => { try { return fs.statSync(path.join(pasta(id), SAIDA(id))).mtimeMs; } catch { return 0; } })(),
+      } : null;
+      const e = { status: 'na-fila', pedidoEm: Date.now(), ...(retomada ? { retomada } : {}), ajuste: String(ajuste || '').trim().slice(0, 2000) || null, ...((extra.guardarNoPerfil || (retomar && atual.guardarNoPerfil)) && String(ajuste || '').trim() ? { guardarNoPerfil: true } : {}), ia, modelo: modelo || null, esforco: esforco || null, etapas: [], historico: historico.slice(-20) };
       trabalhos.set(id, e);
-      etapa(e, 'sistema', (e.ajuste ? `Ajuste pedido: ${e.ajuste}` : 'Edição pedida') + ` · agente: ${nomeAgente(agente)}`
-        + (agente !== 'muse' ? ` · modelo: ${nomeModelo(agente, modelo)} · esforço: ${nomeEsforco(agente, esforco)}` : ''));
+      if (retomar) { e.etapas.push(...(atual.etapas || []).slice(-150)); etapa(e, 'sistema', MARCA_RETOMAR); }
+      etapa(e, 'sistema', (e.ajuste ? `Ajuste pedido: ${e.ajuste}` : 'Edição pedida') + ` · IA: ${adaptador(ia).nome}`
+        + ` · modelo: ${nomeModelo(ia, modelo)} · esforço: ${nomeEsforco(ia, esforco)}`);
       gravar(id);
       atualizarPedido(id, 'na-fila');
       fila.push(id);
@@ -531,10 +563,10 @@ export function criarEditor(RAIZ, PROJETOS = path.join(RAIZ, 'projetos'), opcoes
       if (e.status === 'na-fila') { fila.splice(fila.indexOf(id), 1); Object.assign(e, { status: 'erro', erro: 'Edição cancelada.', fim: Date.now() }); gravar(id); atualizarPedido(id, 'erro'); return true; }
       if (rodando?.id === id) {
         e.cancelado = true;
-        if (rodando.filaMuse) { cancelarMuse(rodando.filaMuse); return true; }
-        // mata o agente e tudo que ele abriu (ffmpeg, navegador...)
+        // mata o claude e tudo que ele abriu (ffmpeg, navegador...)
         if (!rodando.proc) return true; // entre uma etapa e outra: para antes da próxima
-        pararIA(rodando.proc);
+        if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(rodando.proc.pid), '/T', '/F'], { windowsHide: true });
+        else rodando.proc.kill('SIGTERM');
         return true;
       }
       return false;

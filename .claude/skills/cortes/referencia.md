@@ -37,7 +37,8 @@ edição. Pedido: `pedido.json` `tipo: "cortes"` + `modo` (separados | melhores)
 - **Live AO VIVO** (link de live ainda no ar → caixa "🔴 Essa live está AO VIVO" no passo 2): **grava a partir de agora** (o que já passou
   não entra) e faz cortes DURANTE a live. Motor sem IA `motor\aovivo.mjs`: yt-dlp dá os endereços (YouTube = vídeo e áudio separados;
   Twitch/Kick = um só) e o ffmpeg grava em pedaços de 30 s (`aovivo\seg_NNNNN.ts`, lista dos fechados em `aovivo\lista-N.csv`);
-  caiu/endereço venceu = pega outro e continua; a cada 5 min gravados reconhece a fala do bloco e soma no `palavras.json` (tempo do
+  caiu/endereço venceu = pega outro e continua (sem internet, insiste por até 30 min e a tela mostra "Sem conexão com a live"; só encerra
+  antes disso se o site confirmar que a live acabou); a cada 5 min gravados reconhece a fala do bloco e soma no `palavras.json` (tempo do
   `ao-vivo.mp4`); `aovivo\previa.mp4` (1º minuto) serve para marcar a webcam; acabou/parou = reconhece o resto, junta em
   `ao-vivo.mp4` e apaga os pedaços. Estado em `trabalho\aovivo.json` (do motor); parar = arquivo `trabalho\aovivo-parar`.
   Servidor `interface\aovivo.mjs` (rotas `/api/projetos/<id>/aovivo[/cortes]`, agendamento em `trabalho\aovivo-cortes.json`:
@@ -109,6 +110,4 @@ nem recorte do vídeo deitado). Código: `motor\cortes-animado.mjs` + `motor\cor
   `"legenda": { "trechos": [[ini, fim]] }` (tempo do CORTE, somado trecho a trecho na compilação), que entra por cima da `legenda` geral:
   copie os `legenda.trechos` do edicao.json da origem (onde ela só mostrava legenda sobre vídeo/gravação) convertidos para o corte.
 - O `cortes.mjs` desenha cada trecho com `animado.mjs --orientacao vertical --trecho a-b` (~1,3 s de espera por segundo de corte) e
-  junta o som do `longo.mp4`. No mundo de blocos a câmera fica no mesmo lugar do vídeo deitado e só a lente fecha (`zoomVertical`
-  2,2 = mostra ~1/2,2 da largura do plano aberto; close fecha menos). Prévia de um quadro: `animado.mjs --pasta <origem>
-  --orientacao vertical --zoom-vertical 2.2 --t SEG`.
+  junta o som do `longo.mp4`. Prévia de um quadro: `animado.mjs --pasta <origem> --orientacao vertical --t SEG`.

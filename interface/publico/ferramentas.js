@@ -43,7 +43,7 @@ const CT = (() => {
     const alvo = $('#c-baixados');
     alvo.innerHTML = '<small style="color:var(--texto-3)">Procurando…</small>';
     try { baixados = await (await fetch('/api/baixados')).json(); } catch { baixados = []; }
-    if (!baixados.length) { alvo.innerHTML = vazioAcao('Nenhum vídeo baixado ainda. Use a opção Link aqui em cima.', 'Editar novo vídeo', 'novo'); return; }
+    if (!baixados.length) { alvo.innerHTML = '<div class="vazio">Nenhum vídeo baixado ainda. Use a opção 🔗 Link.</div>'; return; }
     alvo.innerHTML = baixados.map((v) => `<button class="c-baixado${link.projeto === v.id ? ' sel' : ''}" data-id="${esc(v.id)}">
         <b>${esc(v.titulo)}</b>
         <small>${esc([v.origem?.canal, v.origem?.plataforma].filter(Boolean).join(' · '))}${v.origem ? ' · ' : ''}${hms(v.duracao)} · ${tamanhoTxt(v.tamanho)} · baixado em ${new Date(v.em).toLocaleDateString('pt-BR')}</small>
@@ -122,7 +122,7 @@ const CT = (() => {
   }
   $('#c-aovivo-comecar').onclick = comecarAoVivo;
   $('#c-aovivo-parar').onclick = async () => {
-    if (!confirm('Parar de gravar a live?\n\nO que já foi gravado continua: o app termina de reconhecer a fala e junta tudo.')) return;
+    if (!await confirmar('Parar de gravar a live?\n\nO que já foi gravado continua: o app termina de reconhecer a fala e junta tudo.')) return;
     await fetch(`/api/projetos/${link.projeto}/aovivo`, { method: 'DELETE' });
   };
   async function baixar() {
@@ -293,7 +293,7 @@ const CT = (() => {
     return {
       titulo: $('#c-titulo').value.trim(), formato: 'cortes', orientacao: 'vertical',
       roteiro: $('#c-roteiro').value.trim() || 'Escolha os melhores momentos do vídeo.',
-      musica: valorUnico($('#c-musica')) || null, plataformas: ['youtube', 'instagram', 'tiktok'], perfil: $('#c-perfil')?.value || 'livre',
+      musica: valorUnico($('#c-musica')) || null, plataformas: ['youtube', 'instagram', 'tiktok'],
       legenda: leg.valor(), modo: modoCortes(),
       quantidade: modoCortes() === 'melhores' ? valorUnico($('#c-mm-quantidade')) : valorUnico($('#c-quantidade')),
       duracaoCorte: modoCortes() === 'melhores' ? valorUnico($('#c-mm-duracao')) : valorUnico($('#c-duracao')),
@@ -301,7 +301,7 @@ const CT = (() => {
     };
   }
   function faltando() {
-    if (!slug($('#c-titulo').value)) return 'Dê um nome.';
+    if (!slug($('#c-titulo').value)) return 'Dê um nome para os cortes.';
     if (origem === 'arquivo' && !videos.itens.length) return 'Anexe o vídeo longo.';
     if (origem === 'link' && link.aovivo && !link.baixado) return 'Espere o 1º minuto da gravação (para marcar a webcam).';
     if (origem === 'link' && !link.baixado) return link.info?.aoVivo ? 'Clique em "Começar a gravar" (passo 2).' : 'Baixe o vídeo pelo link (passo 2).';
@@ -310,8 +310,11 @@ const CT = (() => {
   }
   const botao = () => {
     prepararBotao(form, faltando)();
-    $('#c-baixar').disabled = link.baixado || !(link.info || /^https?:\/\//i.test($('#c-link').value.trim()));
+    const temLink = link.info || /^https?:\/\//i.test($('#c-link').value.trim());
+    travarBotao($('#c-baixar'), link.baixado || temLink ? null : 'Cole o link do vídeo (começa com http).');
+    $('#c-baixar').disabled = !!link.baixado;
   };
+  queueMicrotask(() => { try { botao(); } catch {} }); // já mostra o que falta quando a tela abre
   $('.enviar', form).onclick = () => {
     const f = faltando(); if (f) return void ($('.erro-msg', form).textContent = f);
     if (origem === 'link' || origem === 'baixados') return enviarPedido(form, { ...dadosPedido(), continuar: true }, [], null);
@@ -388,7 +391,7 @@ const KR = (() => {
   }
   aoMudarFontes.push(desenharFontes);
   function faltando() {
-    if (!slug($('#k-titulo').value)) return 'Dê um nome.';
+    if (!slug($('#k-titulo').value)) return 'Dê um nome para o carrossel.';
     if (!$('#k-roteiro').value.trim()) return 'Escreva o assunto ou o conteúdo dos slides.';
     return null;
   }
@@ -467,7 +470,7 @@ async function abrirPecas(id) {
     </div>`).join('') || '<div class="vazio">Nada gerado ainda.</div>';
   const acoes = [`<button class="botao fantasma" onclick="fetch('/api/projetos/${id}/abrir',{method:'POST'})">Abrir pasta</button>`];
   if (cortes) acoes.unshift(`<button class="botao fantasma" onclick="fecharPecas(); RV.abrir('${id}')" title="Ajustar começo e fim e gerar de novo sem o Claude">✂ Revisar tempos</button>`);
-  if (cortes) acoes.unshift(`<span class="pc-mais"><select class="campo" id="pc-mais-n"><option value="5">5</option><option value="10" selected>10</option><option value="15">15</option></select><button class="botao" id="pc-mais" title="O agente procura mais momentos na live, sem repetir os cortes que já existem">+ Gerar mais cortes</button></span>`);
+  if (cortes) acoes.unshift(`<span class="pc-mais"><select class="campo" id="pc-mais-n"><option value="5">5</option><option value="10" selected>10</option><option value="15">15</option></select><button class="botao" id="pc-mais" title="O Claude procura mais momentos na live, sem repetir os cortes que já existem">+ Gerar mais cortes</button></span>`);
   if (!cortes) acoes.unshift('<button class="botao fantasma" data-copiar="carrossel/legenda-post.txt">Copiar legenda do post</button>', '<button class="botao" id="pc-todos">Baixar todos</button>');
   $('#pc-acoes').innerHTML = acoes.join('');
   $$('#m-pecas [data-copiar]').forEach((b) => {
@@ -479,7 +482,7 @@ async function abrirPecas(id) {
       } catch { b.textContent = 'Não deu para copiar'; }
     };
   });
-  // ajuste de UM corte: vira um pedido de ajuste para o agente dizendo qual corte (número, título e tempos da live)
+  // ajuste de UM corte: vira um pedido de ajuste para o Claude dizendo qual corte (número, título e tempos da live)
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   $$('#pc-grade [data-ajustar]').forEach((b) => (b.onclick = () => {
     const caixa = $(`#pc-grade [data-ajuste="${b.dataset.ajustar}"]`);
@@ -1655,10 +1658,11 @@ const AV = (() => {
   let id = null, timer = null;
   const min = (s) => { s = Math.round(s || 0); return s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')} min` : `${Math.floor(s / 60)} min`; };
   const ST = { gravando: '🔴 Gravando', encerrando: 'Terminando (reconhecendo o resto da fala e juntando)', encerrada: 'Live gravada', parado: 'Gravação parou (programa fechado)', erro: 'Erro' };
+  const st = (e) => (e.status === 'gravando' && e.semConexao ? '🟠 Sem conexão com a live: tentando voltar' : ST[e.status] || e.status || '');
   const FREQ = { 30: 'cortes a cada 30 min', 60: 'cortes a cada 1 hora', 0: 'cortes quando você pedir', fim: 'cortes quando a live acabar' };
   function resumo(e) {
     if (!e?.status) return 'Começando…';
-    return `${ST[e.status] || e.status} · ${min(e.gravadoSeg)} gravados · fala até ${min(e.transcritoSeg)}${e.cortes ? ` · ${e.cortes} corte(s)` : ''}${e.cortesACada !== undefined ? ' · ' + FREQ[e.cortesACada] : ''}`;
+    return `${st(e)} · ${min(e.gravadoSeg)} gravados · fala até ${min(e.transcritoSeg)}${e.cortes ? ` · ${e.cortes} corte(s)` : ''}${e.cortesACada !== undefined ? ' · ' + FREQ[e.cortesACada] : ''}`;
   }
   async function atualizar() {
     clearTimeout(timer);
@@ -1666,7 +1670,7 @@ const AV = (() => {
     let e; try { e = await (await fetch(`/api/projetos/${id}/aovivo`)).json(); } catch { timer = setTimeout(atualizar, 3000); return; }
     const p = (typeof PROJETOS !== 'undefined' ? PROJETOS : []).find((x) => x.id === id);
     $('#av-titulo').textContent = p?.titulo || id;
-    $('#av-meta').textContent = (ST[e.status] || e.status || '') + (e.erro ? ' · ' + e.erro : '') + (e.quedas ? ` · reconectou ${e.quedas}x` : '');
+    $('#av-meta').textContent = st(e) + (e.erro ? ' · ' + e.erro : '') + (e.quedas ? ` · reconectou ${e.quedas}x` : '');
     $('#av-nums').innerHTML = [['Gravado', min(e.gravadoSeg)], ['Fala reconhecida', min(e.transcritoSeg)], ['Já virou corte', min(e.cortadoAte)], ['Cortes', e.cortes || 0]]
       .map(([r, v]) => `<div class="av-num"><small>${r}</small><b>${v}</b></div>`).join('');
     $$('#av-freq .chip').forEach((c) => c.classList.toggle('sel', String(c.dataset.v) === String(e.cortesACada)));
@@ -1674,24 +1678,24 @@ const AV = (() => {
     $('#av-dica').textContent = e.status === 'parado' ? 'O programa foi fechado durante a live. Se ela ainda estiver no ar, clique em "Continuar gravando" (o que já foi gravado fica).'
       : `Trecho novo, ainda sem corte: ${min(novo)}. ${e.juntando ? 'Preparando a gravação para os cortes…' : ''}`;
     const ac = [];
-    ac.push(`<button class="botao" id="av-cortar" ${novo < 60 || e.juntando ? 'disabled' : ''} title="O agente faz cortes só do trecho novo">✨ Gerar cortes agora</button>`);
+    ac.push(`<button class="botao" id="av-cortar" ${novo < 60 || e.juntando ? 'disabled' : ''} title="O Claude faz cortes só do trecho novo">✨ Gerar cortes agora</button>`);
     if (e.cortes) ac.push(`<button class="botao fantasma" onclick="AV.fechar(); abrirPecas('${id}')">▶ Ver cortes (${e.cortes})</button>`);
     if (['gravando'].includes(e.status)) ac.push('<button class="botao fantasma" id="av-parar">Parar de gravar</button>');
     if (e.status === 'parado' || e.status === 'erro') ac.push('<button class="botao fantasma" id="av-continuar">Continuar gravando</button>');
-    ac.push(`<button class="botao fantasma" onclick="abrirEdicao('${id}')">Ver andamento do agente</button>`);
+    ac.push(`<button class="botao fantasma" onclick="abrirEdicao('${id}')">Ver andamento do Claude</button>`);
     $('#av-acoes').innerHTML = ac.join('');
     $('#av-cortar') && ($('#av-cortar').onclick = async () => {
       const r = await fetch(`/api/projetos/${id}/aovivo/cortes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo: typeof MODELO !== 'undefined' ? MODELO : '' }) });
-      const d = await r.json(); if (!r.ok) return aviso(d.erro);
+      const d = await r.json(); if (!r.ok) return avisar(d.erro);
       fechar(); abrirEdicao(id);
     });
     $('#av-parar') && ($('#av-parar').onclick = async () => {
-      if (!confirm('Parar de gravar a live?\n\nO que já foi gravado continua: o app termina de reconhecer a fala, junta tudo e (se os cortes forem automáticos) faz a última rodada.')) return;
+      if (!await confirmar('Parar de gravar a live?\n\nO que já foi gravado continua: o app termina de reconhecer a fala, junta tudo e (se os cortes forem automáticos) faz a última rodada.')) return;
       await fetch(`/api/projetos/${id}/aovivo`, { method: 'DELETE' }); atualizar();
     });
     $('#av-continuar') && ($('#av-continuar').onclick = async () => {
       const r = await fetch(`/api/projetos/${id}/aovivo`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link: e.link, cortesACada: e.cortesACada }) });
-      const d = await r.json(); if (!r.ok) aviso(d.erro); atualizar();
+      const d = await r.json(); if (!r.ok) avisar(d.erro); atualizar();
     });
     if (['gravando', 'encerrando'].includes(e.status) || e.juntando) timer = setTimeout(atualizar, 3000);
   }
@@ -1826,22 +1830,24 @@ const RV = (() => {
     $('#rv-gerar').textContent = n ? `Gerar ${n} corte(s)` : 'Nada para gerar';
     $('#rv-gerar').disabled = !n || !!d.job?.rodando;
     $('#rv-salvar').disabled = !sujo || !!d.job?.rodando;
+    $('#rv-gerar').title = d.job?.rodando ? 'Espere terminar o que está rodando.' : n ? '' : 'Nenhum corte novo ou mudado para gerar.';
+    $('#rv-salvar').title = d.job?.rodando ? 'Espere terminar o que está rodando.' : sujo ? '' : 'Nada mudou desde que você salvou.';
     const vivos = lista().filter((c) => !c.descartado);
     $('#rv-meta').textContent = `${vivos.length} corte(s) aprovado(s) · ${lista().filter((c) => c.descartado).length} descartado(s) · vídeo de ${mm(d.duracao)}${d.temChat ? ' · com chat da live' : ''}${sujo ? ' · alterações não salvas' : ''}`;
   }
   async function salvar() {
     const corpo = { cortes: [...mudancas].map(([n, m]) => ({ n, ...m })), novos };
     const r = await fetch(`/api/projetos/${id}/revisao`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-    const x = await r.json(); if (!r.ok) { aviso(x.erro); return false; }
+    const x = await r.json(); if (!r.ok) { avisar(x.erro); return false; }
     d = x; mudancas = new Map(); novos = []; desenhar(); return true;
   }
   async function gerar() {
     const quantos = paraGerar().length + novos.length;
-    if (!confirm(`Gerar ${quantos} corte(s) agora?\n\nRoda no seu computador, sem o agente (legenda, textos que pulam, zoom, sons). Os descartados somem da pasta cortes.`)) return;
+    if (!await confirmar(`Gerar ${quantos} corte(s) agora?\n\nRoda no seu computador, sem o Claude (legenda, textos que pulam, zoom, sons). Os descartados somem da pasta cortes.`)) return;
     if ((mudancas.size || novos.length) && !(await salvar())) return;
     const so = lista().filter((c) => typeof c.n === 'number' && (c.descartado ? c.gerado : !c.gerado || status(c)[0] === 'mudou')).map((c) => c.n);
     const r = await fetch(`/api/projetos/${id}/revisao/gerar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ so }) });
-    const x = await r.json(); if (!r.ok) return aviso(x.erro);
+    const x = await r.json(); if (!r.ok) return avisar(x.erro);
     d.job = x; acompanhar();
   }
   async function acompanhar() {
@@ -1851,10 +1857,10 @@ const RV = (() => {
     if (j.rodando) { $('#rv-status').innerHTML = `<span class="girando"></span> Gerando ${j.feitos + 1} de ${j.total}${j.atual ? ' · ' + esc(j.atual) : ''}…`; timerJob = setTimeout(acompanhar, 2000); return; }
     { const r = await fetch(`/api/projetos/${id}/revisao`); if (r.ok) { d = await r.json(); desenhar(); } } // lista atualizada antes do aviso
     $('#rv-status').innerHTML = j.erro ? `<span style="color:var(--vermelho)">${esc(j.erro)}</span>` : j.total ? `✔ ${j.feitos} corte(s) gerado(s). <a href="#" id="rv-ver">Ver cortes</a>` : '';
-    $('#rv-ver') && ($('#rv-ver').onclick = (e) => { e.preventDefault(); fechar(); abrirPecas(id); });
+    $('#rv-ver') && ($('#rv-ver').onclick = async (e) => { e.preventDefault(); const qual = id; await fechar(); if (id !== qual) abrirPecas(qual); });
   }
-  function fechar() {
-    if ((mudancas.size || novos.length) && !confirm('Fechar sem salvar as alterações?')) return;
+  async function fechar() {
+    if ((mudancas.size || novos.length) && !await confirmar('Fechar sem salvar as alterações?')) return;
     clearTimeout(timerJob); v().pause(); $('#m-revisar').classList.add('escondido'); id = null;
     if (typeof naLista === 'function' && naLista()) carregarLista();
   }
@@ -1994,7 +2000,7 @@ const MK = (() => {
     $('#mk-lista').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) preencher(marcas.find((m) => m.id === b.dataset.id)); };
     $('#mk-nova').onclick = () => preencher(null);
     $('#mk-salvar').onclick = salvar;
-    $('#mk-apagar').onclick = async () => { if (!atual || !confirm(`Apagar a marca "${atual.nome}"? (os vídeos já feitos não mudam)`)) return; await fetch(`/api/marcas/${atual.id}`, { method: 'DELETE' }); await lista(); preencher(marcas[0] || null); atualizarSelects(); };
+    $('#mk-apagar').onclick = async () => { if (!atual || !await confirmar(`Apagar a marca "${atual.nome}"? (os vídeos já feitos não mudam)`)) return; await fetch(`/api/marcas/${atual.id}`, { method: 'DELETE' }); await lista(); preencher(marcas[0] || null); atualizarSelects(); };
     $('#mk-pos').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; $$('#mk-pos .chip').forEach((x) => x.classList.toggle('sel', x === c)); previa(); };
     for (const p of ['logo', 'intro', 'outro']) { $('#mk-' + p + '-arq').onchange = (e) => { const a = e.target.files[0]; e.target.value = ''; if (a) enviarArquivo(p, a); }; $('#mk-' + p + '-tirar').onclick = () => tirarArquivo(p); }
     $('#tela-marca').addEventListener('input', previa);
@@ -2057,7 +2063,7 @@ const SN = (() => {
         <div class="sn-nome"><b>${esc(x.nome)}</b>${x.programa ? '' : '<span class="status pronto">Seu</span>'}</div>
         ${x.desc ? `<div class="sn-desc">${esc(x.desc)}</div>` : ''}
         <div class="sn-meta">${esc(meta)}</div>
-        <code class="sn-uso" title="Clique para copiar (é assim que o agente e o edicao.json chamam este som)">${esc(uso)}</code>
+        <code class="sn-uso" title="Clique para copiar (é assim que o Claude e o edicao.json chamam este som)">${esc(uso)}</code>
         <div class="sn-progresso"><i></i></div><div class="sn-tempo"></div>
         ${x.programa ? '' : `<div class="sn-acoes">
           <label title="Volume no vídeo (100% = igual aos outros)">Volume <input type="range" class="sn-vol" min="10" max="300" step="5" value="${x.volume ?? 100}"><span>${x.volume ?? 100}%</span></label>
@@ -2075,7 +2081,7 @@ const SN = (() => {
     const passa = (x) => (!filtro || (filtro === 'meus' ? !x.programa : x.programa)) && (!busca || sem(`${x.id} ${x.nome} ${x.desc || ''}`).includes(busca));
     for (const [lista, alvo, vazio] of [['musicas', '#sn-musicas', 'Nenhuma música aqui. Importe uma música sua lá em cima.'], ['efeitos', '#sn-efeitos', 'Nenhum efeito aqui. Importe um efeito seu lá em cima.']]) {
       const itens = dados[lista].filter(passa);
-      $(alvo).innerHTML = itens.map(cartao).join('') || vazioAcao(busca ? 'Nada com esse nome.' : vazio, 'Importar biblioteca', 'biblioteca');
+      $(alvo).innerHTML = itens.map(cartao).join('') || `<div class="vazio">${busca ? 'Nada com esse nome.' : vazio}</div>`;
       $(lista === 'musicas' ? '#sn-qtd-musicas' : '#sn-qtd-efeitos').textContent = `${itens.length}`;
     }
   }
@@ -2101,14 +2107,14 @@ const SN = (() => {
       }
       if (e.target.closest('.sn-renomear')) {
         const atual = $('.sn-nome b', el).textContent;
-        const nome = prompt('Nome que aparece na biblioteca (o código usado nos vídeos continua o mesmo):', atual);
+        const nome = await perguntar('Nome que aparece na biblioteca (o código usado nos vídeos continua o mesmo):', atual);
         if (!nome || nome === atual) return;
         const r = await fetch(`/api/sons/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ nome }) });
         if (!r.ok) return msg((await r.json()).erro, 'erro');
         return carregar();
       }
       if (e.target.closest('.sn-apagar')) {
-        if (!confirm(`Tirar "${$('.sn-nome b', el).textContent}" da biblioteca?\n\nO arquivo vai para a Lixeira do Windows. Vídeos que já foram feitos com ele não mudam; se refizer um vídeo que usa este som, ele sai sem.`)) return;
+        if (!await confirmar(`Tirar "${$('.sn-nome b', el).textContent}" da biblioteca?\n\nO arquivo vai para a Lixeira do Windows. Vídeos que já foram feitos com ele não mudam; se refizer um vídeo que usa este som, ele sai sem.`)) return;
         if (tocando?.id === id) parar();
         const r = await fetch(`/api/sons/${encodeURIComponent(id)}`, { method: 'DELETE' });
         const d = await r.json();
@@ -2167,7 +2173,7 @@ const SN = (() => {
 /* ================= ATUALIZAÇÕES (rotas /api/atualizacao/*; motor\atualizar.mjs) ================= */
 const AT = (() => {
   const SES = document.querySelector('meta[name="volktra-sessao"]')?.content || '';
-  let timer = null, d = null;
+  let timer = null, d = null, direto = false; // direto = o usuário já confirmou: baixou, aplica
   const msg = (t, tipo = '') => { $('#at-msg').textContent = t || ''; $('#at-msg').className = 'msg-fonte ' + tipo; };
   const mostra = (sel, sim) => $(sel).classList.toggle('escondido', !sim);
   const dia = (iso) => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
@@ -2201,24 +2207,25 @@ const AT = (() => {
         ? `Pronta para instalar: ${prep.resumo.adicionar} arquivos novos, ${prep.resumo.trocar} atualizados, ${prep.resumo.apagar} removidos.${prep.dependencias ? ' As bibliotecas mudaram: precisa de internet na hora de atualizar.' : ''}`
         : baixandoAgora ? `Baixando… ${mb(bx.baixado)}${bx.total ? ' de ' + mb(bx.total) : ''}` : bx?.erro ? '⚠ ' + bx.erro : on?.tamanho ? `Tamanho: ${mb(on.tamanho)}` : '';
       mostra('#at-conflitos', !!prep?.conflitos?.length);
-      if (prep?.conflitos?.length) $('#at-conflitos').innerHTML = `⚠ ${prep.conflitos.length} arquivo(s) do programa foram mudados neste computador (em geral, estilos que você criou). A versão nova entra e a sua fica guardada; depois é só pedir ao agente para trazer suas mudanças de volta.`;
-      mostra('#at-baixar', !prep && !baixandoAgora);
-      $('#at-baixar').textContent = bx?.erro ? 'Tentar de novo' : 'Baixar';
-      mostra('#at-aplicar', !!prep);
+      if (prep?.conflitos?.length) $('#at-conflitos').innerHTML = `⚠ ${prep.conflitos.length} arquivo(s) do programa foram mudados neste computador (em geral, estilos que você criou). A versão nova entra e a sua fica guardada; depois é só pedir ao Claude para trazer suas mudanças de volta.`;
+      mostra('#at-aplicar', !baixandoAgora);
+      $('#at-aplicar').textContent = bx?.erro ? 'Tentar de novo' : 'Atualizar agora';
       mostra('#at-descartar', !!prep);
     }
-    // última atualização + mesclagem pelo agente
+    // última atualização + mesclagem pelo Claude
     const u = d.ultima;
     mostra('#at-ultima', !!u);
     if (u) {
-      $('#at-ultima-txt').innerHTML = `<p>${esc(u.de)} → <b>${esc(u.rotulo || u.para)}</b> em ${dia(u.em)}.</p>`
-        + (u.dependencias === false ? '<div class="aviso">⚠ As bibliotecas não foram instaladas. Feche o programa e rode o "Instalar VolktraEditor.bat".</div>' : '');
+      mostra('#at-voltar', !!d.voltar);
+      if (d.voltar) $('#at-voltar').textContent = `↩ Voltar para a versão ${d.voltar.para === d.instalada ? 'anterior' : d.voltar.para}`;
+      $('#at-ultima-txt').innerHTML = `<p>${u.voltou ? 'Voltou: ' : ''}${esc(u.de)} → <b>${esc(u.rotulo || u.para)}</b> em ${dia(u.em)}.</p>`
+        + (u.dependencias === false ? '<div class="aviso">⚠ As bibliotecas novas não foram instaladas. Clique em "Consertar o VolktraEditor".</div>' : '');
       const m = d.mescla;
       mostra('#at-mescla', !!m);
       if (m) {
         const e = m.estado, rodando = ['editando', 'na-fila'].includes(e?.status);
         $('#at-mescla-aviso').textContent = e?.status === 'pronto'
-          ? '✔ O agente trouxe suas mudanças de volta. Confira seus estilos em "Estilos de vídeo".'
+          ? '✔ O Claude trouxe suas mudanças de volta. Confira seus estilos em "Estilos de vídeo".'
           : `${u.conflitos.length} arquivo(s) tinham mudanças suas (${u.conflitos.slice(0, 4).join(', ')}${u.conflitos.length > 4 ? '…' : ''}). A versão nova está instalada; a sua ficou guardada em ${u.pastaMescla}.`;
         mostra('#at-mesclar', !rodando && e?.status !== 'pronto');
         $('#at-mesclar').textContent = e?.status === 'erro' ? '🔀 Tentar de novo' : '🔀 Trazer minhas mudanças de volta';
@@ -2230,21 +2237,16 @@ const AT = (() => {
         $('#at-relatorio').textContent = m.relatorio || '';
       }
     }
-    // continua olhando enquanto baixa ou o agente trabalha
+    // continua olhando enquanto baixa ou o Claude trabalha
     const ocupado = (bx && !bx.erro) || ['editando', 'na-fila'].includes(d.mescla?.estado?.status);
     clearTimeout(timer);
-    if (ocupado && $('#tela-atualizacao').classList.contains('ativa')) timer = setTimeout(carregar, 1500);
+    if (bx?.erro) direto = false;
+    if (direto && prep) { direto = false; aplicar(); return; }
+    if (ocupado && (direto || $('#tela-atualizacao').classList.contains('ativa'))) timer = setTimeout(carregar, direto ? 700 : 1500);
   }
   async function carregar() {
     try { d = await chamar('/api/atualizacao'); desenhar(); } catch (e) { msg(e.message, 'erro'); }
   }
-
-  const btnMcp = $('#mcp-copiar');
-  if (btnMcp) btnMcp.onclick = async () => {
-    const comando = 'node mcp/volktra-mcp.mjs';
-    try { await navigator.clipboard.writeText(comando); msg('Comando do MCP copiado: ' + comando, 'ok'); }
-    catch { msg('Comando do MCP: ' + comando, 'ok'); }
-  };
 
   $('#at-verificar').onclick = async () => {
     const b = $('#at-verificar'); b.disabled = true; msg('Procurando…');
@@ -2260,25 +2262,28 @@ const AT = (() => {
     try { d = await chamar('/api/atualizacao/zip', { method: 'PUT', body: arq }); msg(''); desenhar(); }
     catch (e) { msg(e.message, 'erro'); }
   };
-  $('#at-baixar').onclick = async () => { try { d = await chamar('/api/atualizacao/baixar', { method: 'POST' }); desenhar(); } catch (e) { msg(e.message, 'erro'); } };
   $('#at-descartar').onclick = async () => { try { d = await chamar('/api/atualizacao/descartar', { method: 'POST' }); desenhar(); } catch (e) { msg(e.message, 'erro'); } };
+  const confirmado = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmado: true }) };
+  // o programa fecha e a oficina mostra as etapas nesta mesma janela (oficina.js)
+  async function fechar(url, titulo) {
+    try { const { desde } = await (await fetch('/api/oficina')).json(); await chamar(url, confirmado); OFICINA.acompanhar(desde, titulo); }
+    catch (e) { msg(e.message, 'erro'); }
+  }
+  const aplicar = () => fechar('/api/atualizacao/aplicar', 'Atualizando o VolktraEditor');
+  // um clique só: baixa, aplica e abre de novo
   $('#at-aplicar').onclick = async () => {
-    if (!confirm('Atualizar agora?\n\nO VolktraEditor vai fechar, instalar a versão nova e abrir de novo sozinho. Seus vídeos e projetos não são mexidos.')) return;
-    try { await chamar('/api/atualizacao/aplicar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmado: true }) }); }
-    catch (e) { msg(e.message, 'erro'); return; }
-    mostra('#at-cobertura', true);
-    // o programa abre uma janela nova quando terminar: esta tenta fechar; se não fechar, recarrega quando o programa voltar
-    setTimeout(() => { try { window.close(); } catch {} }, 2500);
-    const antes = d?.instalada;
-    const esperar = async () => {
-      try { const n = await (await fetch('/api/atualizacao', { cache: 'no-store' })).json(); if (n.instalada !== antes || !n.preparada) return location.reload(); } catch {}
-      setTimeout(esperar, 2000);
-    };
-    setTimeout(esperar, 4000);
+    if (!await confirmar('Atualizar agora?\n\nO VolktraEditor baixa a versão nova, fecha, instala e abre de novo sozinho. Seus vídeos e projetos não são mexidos.')) return;
+    msg('');
+    if (d?.preparada) return aplicar();
+    direto = true;
+    try { d = await chamar('/api/atualizacao/baixar', { method: 'POST' }); desenhar(); } catch (e) { direto = false; msg(e.message, 'erro'); }
+  };
+  $('#at-voltar').onclick = async () => {
+    if (await confirmar('Voltar para a versão anterior?\n\nO VolktraEditor fecha, devolve os arquivos de antes da última atualização e abre de novo. Seus vídeos e projetos não são mexidos.')) fechar('/api/atualizacao/voltar', 'Voltando para a versão anterior');
   };
   $('#at-mesclar').onclick = async () => {
     try { d = await chamar('/api/atualizacao/mesclar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modelo: typeof MODELO !== 'undefined' ? MODELO : '' }) }); desenhar(); }
-    catch (e) { aviso(e.message); }
+    catch (e) { avisar(e.message); }
   };
   $('#at-mesclar-parar').onclick = async () => { try { d = await chamar('/api/atualizacao/mesclar/cancelar', { method: 'POST' }); desenhar(); } catch {} };
 
@@ -2290,13 +2295,14 @@ const AT = (() => {
 
 /* ================= CORTES EM PÉ DE VÍDEO ANIMADO (interface\animado-rotas.mjs, motor\cortes-animado.mjs) ================= */
 // Escolhe um vídeo animado deitado já pronto → projeto de cortes (pedido tipo "cortes" + "animado") → tela "Pedido salvo" com
-// "Editar agora": o agente escolhe os trechos e o motor desenha cada um de novo em pé.
+// "Editar agora": o Claude escolhe os trechos e o motor desenha cada um de novo em pé.
 const CA = (() => {
   const form = $('#ca-form');
   let lista = [], escolhido = null, previaUrl = null;
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const faltando = () => (escolhido ? null : 'Escolha o vídeo animado (passo 1).');
   const botao = () => prepararBotao(form, faltando)();
+  queueMicrotask(() => { try { botao(); } catch {} });
   function desenhar() {
     const g = $('#ca-grade');
     if (!lista.length) { g.innerHTML = '<p class="dica">Nenhum vídeo animado deitado pronto ainda. Faça um em "Vídeo animado" com a proporção horizontal (YouTube) e volte aqui.</p>'; return; }
@@ -2315,7 +2321,7 @@ const CA = (() => {
   function mostrarModo() {
     const mm = modo() === 'melhores';
     $('#ca-melhores').classList.toggle('escondido', !mm); $('#ca-separados').classList.toggle('escondido', mm);
-    $('#ca-modo-dica').textContent = mm ? 'O agente pega os trechos mais fortes do vídeo inteiro e junta num Short só, com um whoosh em cada emenda.' : 'Cada momento bom do vídeo vira um Short.';
+    $('#ca-modo-dica').textContent = mm ? 'O Claude pega os trechos mais fortes do vídeo inteiro e junta num Short só, com um whoosh em cada emenda.' : 'Cada momento bom do vídeo vira um Short.';
   }
   $('#ca-modo').addEventListener('click', () => setTimeout(mostrarModo));
   $('#ca-zoom').oninput = () => { $('#ca-zoom-txt').textContent = String(+$('#ca-zoom').value).replace('.', ',') + '×'; };

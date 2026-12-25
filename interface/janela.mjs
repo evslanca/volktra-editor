@@ -88,7 +88,7 @@ export function garantirIcone({ RAIZ, ffmpeg }) {
 
 /** atalho "VolktraEditor" na Área de Trabalho (abre minimizado: a janela do console some em 1 s) */
 export function criarAtalho({ RAIZ, ico }) {
-  if (process.platform !== 'win32') return null;
+  if (process.platform !== 'win32' || process.env.VOLKTRA_SEM_ATALHO === '1') return null; // VOLKTRA_SEM_ATALHO=1: testes numa cópia do programa
   const bat = path.join(RAIZ, 'Abrir VolktraEditor.bat');
   const ps = `$d=[Environment]::GetFolderPath('Desktop'); $l=Join-Path $d 'VolktraEditor.lnk';
 $s=(New-Object -ComObject WScript.Shell).CreateShortcut($l); $s.TargetPath=$env:VE_BAT; $s.WorkingDirectory=$env:VE_RAIZ;

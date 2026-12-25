@@ -3,9 +3,8 @@
 //   - janela "✨ Criar perfil com a IA": descrição + vídeos de referência / link / um vídeo pronto → a IA escreve a proposta
 //     (+ o vídeo piloto no vídeo animado), o usuário confere e salva;
 //   - barra "Perfil do canal" no topo dos formulários de vídeo: escolher um perfil ajusta o formulário e vai no pedido (perfilCanal).
-// Carregado depois dos app-*.js: usa $, $$, esc, irPara, ehVideo, MODELO, abrirEdicao,
-// escolherUnico, assistirUrl, aviso. Sem script/onclick inline (CSP do espaço): só listeners.
-// Os 3 canais do Eliel vêm semeados com LUFS/pico/tema de legenda (motor/perfis.mjs).
+// Carregado depois do script principal do index.html: usa $, $$, esc, irPara, ehVideo, ehImagem, ehAudio, MODELO,
+// abrirEdicao, escolherUnico, assistirUrl.
 const PF = (() => {
   let perfis = [], atual = null, opcoes = null, ligado = false;
   const FORMATOS = { '': 'O programa decide', animado: 'Vídeo animado (feito do zero)', tutorial: 'Tutorial (gravação de tela)', 'somente-video': 'Somente vídeo (fala no vídeo)', 'video-narracao': 'Vídeo + narração', cortes: 'Cortes para Shorts' };
@@ -54,7 +53,6 @@ const PF = (() => {
     if (!p) { r.textContent = perfis.length ? 'Escolha um perfil e o formulário se ajusta ao padrão do canal.' : 'Crie um perfil e cada vídeo do canal já sai no padrão dele.'; return; }
     const v = p.video || {};
     r.textContent = [FORMATOS[v.formato] && v.formato ? FORMATOS[v.formato] : '', v.orientacao === 'horizontal' ? '16:9' : v.orientacao === 'vertical' ? '9:16' : '',
-      v.lufs !== null && v.lufs !== undefined ? `${v.lufs} LUFS` : '', v.legendaTema ? `legenda ${v.legendaTema}` : '',
       v.regras ? `${v.regras} regra(s)` : '', v.webcam ? 'webcam do canal entra sozinha' : '', v.arquivos ? `${v.arquivos} arquivo(s) fixo(s)` : '', v.modelo ? 'modelo aprovado' : ''].filter(Boolean).join(' · ');
   }
   // Escolher um perfil = base nova do formulário: o que o perfil define entra; o que o perfil ANTERIOR tinha posto e este não define
@@ -80,8 +78,6 @@ const PF = (() => {
     const sm = form.querySelector('.sel-marca');
     if (sm && n.marca && [...sm.options].some((o) => o.value === n.marca)) { sm.value = n.marca; sm.dataset.mexeu = '1'; }
     else if (sm && a.marca && sm.value === a.marca) { sm.value = [...sm.options].find((o) => / \(padrão\)$/.test(o.textContent))?.value || ''; delete sm.dataset.mexeu; }
-    const se = form.querySelector('.sel-perfil-eliel'); // perfil do Eliel (LUFS/legenda) acompanha o canal
-    if (se && n.perfilEliel) se.value = n.perfilEliel;
     const lg = form.querySelector('.leg-config')?.parentElement?._leg; // legenda: a do modelo aprovado do perfil
     if (lg && legModelo) lg.aplicar(legModelo); else if (lg && form._legDoPerfil) lg.limpar();
     form._legDoPerfil = !!legModelo;
@@ -126,11 +122,6 @@ const PF = (() => {
               <div><label class="rotulo">Volume dos efeitos (%)</label><input class="campo" id="pf-efvol" type="number" min="0" max="100" step="1" placeholder="padrão (55)"></div></div>
             <label class="ig-check"><input type="checkbox" id="pf-musfixa"> Música fixa nesse volume o vídeo todo (não abaixa quando a voz fala)</label>
             <label class="rotulo" style="margin-top:12px">Ritmo: uma cena/troca a cada quantos segundos</label><input class="campo" id="pf-ritmo" type="number" min="1" max="30" step="0.5" placeholder="a IA decide (3–6 s)">
-            <div class="linha-2"><div><label class="rotulo">Áudio final (LUFS)</label><input class="campo" id="pf-lufs" type="number" min="-24" max="-8" step="0.5" placeholder="IG -18 · YT -14"></div>
-              <div><label class="rotulo">Pico máximo (dBTP)</label><input class="campo" id="pf-pico" type="number" min="-6" max="0" step="0.5" placeholder="-2 ou -1,5"></div></div>
-            <div class="linha-2"><div><label class="rotulo">Tema da legenda</label><input class="campo" id="pf-legtema" maxlength="40" placeholder="eliel, lacolmeia, gospel…"></div>
-              <div><label class="rotulo">Perfil do Eliel</label><select class="campo" id="pf-perfileliel"><option value="">Nenhum</option><option value="lacolmeia">LaColmeia 3D (-18 LUFS)</option><option value="eliellanca">@eliellanca (-14 LUFS)</option><option value="canal-3d-ia">Canal 3D + Tech + IA (-14 LUFS)</option></select></div></div>
-            <label class="rotulo" style="margin-top:10px">Chamada do canal (CTA)</label><input class="campo" id="pf-cta" maxlength="200" placeholder="Ex.: Chamar no Direct/WhatsApp (nunca preço em comentário)">
           </div>
           <div class="bloco largo">
             <h2><span class="num">4</span> Regras de edição do canal</h2>
@@ -225,15 +216,9 @@ const PF = (() => {
     $('#pf-efvol').value = pctV(val('volumeEfeitos', null));
     $('#pf-musfixa').checked = !!val('musicaFixa', false);
     $('#pf-ritmo').value = val('ritmo', null) ?? '';
-    $('#pf-lufs').value = val('lufs', null) ?? '';
-    $('#pf-pico').value = val('pico', null) ?? '';
-    $('#pf-legtema').value = val('legendaTema');
-    $('#pf-perfileliel').value = val('perfilEliel');
-    $('#pf-cta').value = val('cta');
     $('#pf-analise').value = val('analise');
     $('#pf-regras-roteiro').value = prop?.regrasRoteiro || atual.regras || '';
-    $('#pf-roteiro-info').innerHTML = `${(atual.modelos || []).length} roteiro(s)-modelo. Para anexar roteiros que são a cara do canal, use o menu <a class="ver-tr" id="pf-ir-roteiro">Roteiro</a> (✎ Editar perfil).`;
-    $('#pf-ir-roteiro').addEventListener('click', () => irPara('roteiro'));
+    $('#pf-roteiro-info').innerHTML = `${(atual.modelos || []).length} roteiro(s)-modelo. Para anexar roteiros que são a cara do canal, use o menu <a class="ver-tr" onclick="irPara('roteiro')">Roteiro</a> (✎ Editar perfil).`;
     atual._regrasPropostas = prop && Array.isArray(pv.regras) ? pv.regras.map((r) => (typeof r === 'string' ? r : r?.texto)).filter(Boolean).filter((t) => !(v.regras || []).some((x) => x.texto === t)) : [];
     atual._webcamProposta = prop && pv.webcam ? pv.webcam : null;
     desenharRegras(); desenharArquivos(); desenharModelo(); desenharRefs(); desenharProposta(p);
@@ -253,9 +238,8 @@ const PF = (() => {
       : `${p.proposta ? '<b>🟡 A IA preparou este perfil.</b> Confira os campos abaixo (as regras sugeridas estão marcadas) e clique em <b>Salvar perfil</b>.' : '<b>Vídeo piloto do perfil.</b>'}
          ${p.tarefa?.resumo ? `<p class="pf-resumo-ia">${esc(p.tarefa.resumo.replace(/\*\*/g, ''))}</p>` : ''}
          <div class="pf-linha">${p.piloto ? `<button class="botao fantasma" id="pf-ver-piloto">▶ Ver vídeo piloto</button>` : ''}
-           ${p.pilotoVideo ? `<button class="botao fantasma" id="pf-piloto-lista" title="O piloto fica em Meus vídeos: dá para pedir ajustes e marcar ⭐ Guardar no perfil">Piloto em Meus vídeos</button>` : ''}
+           ${p.pilotoVideo ? `<button class="botao fantasma" onclick="irPara('lista')" title="O piloto fica em Meus vídeos: dá para pedir ajustes e marcar ⭐ Guardar no perfil">Piloto em Meus vídeos</button>` : ''}
            <button class="botao fantasma" id="pf-pedir-ia">✎ Pedir mudança para a IA</button></div>`;
-    $('#pf-piloto-lista')?.addEventListener('click', () => irPara('lista'));
     $('#pf-acompanhar') && ($('#pf-acompanhar').onclick = () => abrirEdicao(p.id, 'perfil'));
     $('#pf-pedir-ia') && ($('#pf-pedir-ia').onclick = () => abrirEdicao(p.id, 'perfil'));
     $('#pf-ver-piloto') && ($('#pf-ver-piloto').onclick = () => assistirUrl(`/api/perfis/${p.id}/midia/piloto.mp4?v=${p.piloto}`, (p.proposta?.video?.orientacao || p.video.orientacao) === 'horizontal' ? 'horizontal' : 'vertical'));
@@ -290,8 +274,7 @@ const PF = (() => {
   }
   function desenharRefs() {
     const rs = (atual.video.arquivos || []).filter((a) => a.papel === 'referencia');
-    $('#pf-refs').innerHTML = rs.length ? '<div class="rotulo">Vídeos de referência</div>' + rs.map((a) => `<div class="arquivo"><div class="arq-info"><div class="arq-nome">${esc(a.nome)}</div><div class="arq-meta">${esc(a.descricao || 'só para a IA estudar o jeito de editar')}</div></div><button class="botao fantasma" data-ref="${esc(a.nome)}" aria-label="Assistir referência">▶</button></div>`).join('') : '';
-    $$('#pf-refs [data-ref]').forEach((b) => b.addEventListener('click', () => assistirUrl(`/api/perfis/${atual.id}/midia/referencias/${encodeURIComponent(b.dataset.ref)}`, 'vertical')));
+    $('#pf-refs').innerHTML = rs.length ? '<div class="rotulo">Vídeos de referência</div>' + rs.map((a) => `<div class="arquivo"><div class="arq-info"><div class="arq-nome">${esc(a.nome)}</div><div class="arq-meta">${esc(a.descricao || 'só para a IA estudar o jeito de editar')}</div></div><button class="botao fantasma" onclick="assistirUrl('/api/perfis/${atual.id}/midia/referencias/${encodeURIComponent(a.nome)}','vertical')">▶</button></div>`).join('') : '';
   }
 
   function coletar() {
@@ -308,7 +291,6 @@ const PF = (() => {
         transicao: $('#pf-transicao').value, marca: $('#pf-marca').value, duracao: $('#pf-duracao').value, chamadaFinal: $('#pf-chamada').value.trim(),
         legenda: $('#pf-legenda').value.trim(), musica: $('#pf-musica').value, musicaVolume: n('#pf-musvol', 100), volumeEfeitos: n('#pf-efvol', 100),
         musicaFixa: $('#pf-musfixa').checked, ritmo: n('#pf-ritmo'), descricao: $('#pf-descricao').value.trim(), analise: $('#pf-analise').value.trim(),
-        lufs: n('#pf-lufs'), pico: n('#pf-pico'), legendaTema: $('#pf-legtema').value.trim(), perfilEliel: $('#pf-perfileliel').value, cta: $('#pf-cta').value.trim(),
         regras: [...(v.regras || []), ...sug.map((texto) => ({ texto }))],
         webcam: v.webcam?.arquivo ? { arquivo: v.webcam.arquivo, posicao: $('#pf-wc-pos').value, formato: $('#pf-wc-forma').value, tamanho: +$('#pf-wc-tam').value || 28,
           borda: /^#[0-9a-f]{6}$/i.test(borda) ? borda : false, modo: $('#pf-wc-loop').checked ? 'loop' : 'acompanhar' } : v.webcam || null,
@@ -322,7 +304,7 @@ const PF = (() => {
     catch (e) { $('#pf-msg').textContent = e.message; }
   }
   async function apagar() {
-    if (!atual?.id || !confirm(`Apagar o perfil "${atual.nome}" (regras, arquivos fixos, modelo e roteiros-modelo)? Os vídeos já feitos não mudam. Ele vai para a Lixeira.`)) return;
+    if (!atual?.id || !await confirmar(`Apagar o perfil "${atual.nome}" (regras, arquivos fixos, modelo e roteiros-modelo)? Os vídeos já feitos não mudam. Ele vai para a Lixeira.`)) return;
     try { await post(`/api/perfis/${atual.id}/apagar`, {}, 'DELETE'); atual = null; $('#pf-corpo').classList.add('escondido'); await lista(); desenharLista(); }
     catch (e) { $('#pf-msg').textContent = e.message; }
   }
@@ -339,7 +321,6 @@ const PF = (() => {
   }
   async function enviarFixo(f) {
     if (!atual.id) { $('#pf-msg').textContent = 'Salve o perfil primeiro e depois envie os arquivos.'; return; }
-    if (f.size > 500_000_000) { $('#pf-msg').textContent = 'Arquivo grande demais (máximo 500 MB por arquivo do perfil).'; return; }
     const papel = $('#pf-arq-papel').value, desc = $('#pf-arq-desc').value.trim();
     $('#pf-msg').textContent = `Enviando ${f.name}…`;
     try {
@@ -348,7 +329,7 @@ const PF = (() => {
     } catch (e) { $('#pf-msg').textContent = e.message; }
   }
   async function tirarFixo(nome) {
-    if (!confirm(`Tirar "${nome}" do perfil?`)) return;
+    if (!await confirmar(`Tirar "${nome}" do perfil?`)) return;
     try { const p = await post(`/api/perfis/${atual.id}/arquivo/apagar`, { nome }); atual.video.arquivos = p.video.arquivos; atual.video.webcam = p.video.webcam; desenharArquivos(); await lista(); }
     catch (e) { $('#pf-msg').textContent = e.message; }
   }
@@ -443,7 +424,6 @@ const PF = (() => {
     try {
       const { id } = await post('/api/perfis/criar', { nome, canal: $('#pfc-canal').value.trim(), comoSao: como, formato: $('#pfc-formato').value, orientacao: $('#pfc-orientacao').value, deVideo: cri.deVideo, link });
       const barras = [...$('#pfc-refs').querySelectorAll('.barra')];
-      for (const f of [...cri.refs, ...cri.fixos.map((x) => x.arquivo)]) if (f.size > 500_000_000) throw new Error(`"${f.name}" é grande demais (máximo 500 MB por arquivo do perfil).`);
       for (let i = 0; i < cri.refs.length; i++) { btn.textContent = `Enviando ${i + 1}/${cri.refs.length}…`; await subir(id, cri.refs[i], 'referencia', barras[i]); }
       for (const x of cri.fixos) { btn.textContent = `Enviando ${x.arquivo.name}…`; await subir(id, x.arquivo, x.papel); }
       btn.textContent = 'Começando…';

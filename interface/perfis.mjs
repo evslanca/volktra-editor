@@ -30,16 +30,16 @@
 // =====================================================================================
 import fs from 'node:fs';
 import path from 'node:path';
-import { RAIZ } from '../motor/dependencias.mjs';
-import { PERFIS as PERFIS_ELIEL, perfilValido as perfilElielValido, blocoPerfil as blocoPerfilEliel } from '../motor/perfis.mjs';
+import { RAIZ, idLivre } from '../motor/dependencias.mjs';
+import { receberArquivo } from './envio.mjs';
 
 export const PASTA_PERFIS = path.join(RAIZ, 'projetos', 'perfis');
 const PASTA_ANTIGA = path.join(RAIZ, 'projetos', 'perfis-roteiro');
+export const MAX_ARQUIVO_PERFIL = 500_000_000;
 export const MAX_MODELOS = 12;            // textos-modelo de roteiro por perfil
 export const MAX_TEXTO = 40_000;          // letras por texto-modelo
 export const MAX_NO_PEDIDO = 60_000;      // letras de textos-modelo que vão para a IA (os mais novos primeiro)
 const MAX_REGRAS = 60;
-export const MAX_ARQUIVO_PERFIL = 500_000_000; // teto do upload de arquivo fixo/referência (500 MB; o upstream não tinha limite)
 
 const slug = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const txt = (s, n) => String(s ?? '').replace(/\r\n/g, '\n').slice(0, n);
@@ -64,10 +64,11 @@ let migrado = false;
 function migrar() {
   if (migrado) return; migrado = true;
   try {
+    if (!fs.existsSync(PASTA_ANTIGA)) return;
     // cada perfil antigo é copiado UMA vez (apagado aqui depois não volta da pasta antiga)
     const arqFeitos = path.join(PASTA_PERFIS, 'migrados.json'), feitos = lerJson(arqFeitos) || [];
     let mudou = false;
-    for (const n of fs.existsSync(PASTA_ANTIGA) ? fs.readdirSync(PASTA_ANTIGA) : []) {
+    for (const n of fs.readdirSync(PASTA_ANTIGA)) {
       if (!n.endsWith('.json') || !slug(n.slice(0, -5))) continue;
       const id = slug(n.slice(0, -5)), destino = arquivoDe(id);
       if (feitos.includes(id)) continue;
@@ -77,30 +78,6 @@ function migrar() {
       if (p) gravarJson(destino, { ...p, migradoDe: `perfis-roteiro\\${n}` });
     }
     if (mudou) gravarJson(arqFeitos, feitos);
-  } catch { }
-  semearEliel();
-}
-
-// os 3 canais do Eliel nascem como perfil de canal (uma vez; apagado depois não volta)
-function semearEliel() {
-  try {
-    const arq = path.join(PASTA_PERFIS, 'semeados-eliel.json'), feitos = lerJson(arq) || [];
-    let mudou = false;
-    for (const [id, e] of Object.entries(PERFIS_ELIEL)) {
-      if (id === 'livre' || feitos.includes(id)) continue;
-      feitos.push(id); mudou = true;
-      if (fs.existsSync(arquivoDe(id))) continue;
-      gravarJson(arquivoDe(id), {
-        nome: e.nome, canal: e.nome, regras: e.regras.join('\n'), modelos: [], padroes: {},
-        video: { formato: '', orientacao: 'vertical', estilo: '', visual: '', transicao: '', marca: '', musica: '',
-          musicaVolume: null, musicaFixa: false, volumeEfeitos: null, ritmo: null, duracao: '', chamadaFinal: '',
-          perfilEliel: id, destino: e.destino, lufs: e.lufs, pico: e.pico, legendaTema: e.legendaTema, cta: e.cta,
-          legenda: `tema ${e.legendaTema}, sem caixa, sem borda e sem linha, centralizada no centro do quadro`,
-          descricao: '', analise: '', webcam: null, regras: e.regras.map((texto) => ({ texto })), arquivos: [], modelo: null },
-        criado: new Date().toISOString(), alterado: new Date().toISOString(), semeadoEliel: true,
-      });
-    }
-    if (mudou) gravarJson(arq, feitos);
   } catch { }
 }
 
@@ -124,13 +101,6 @@ function limparVideo(v = {}, antigo = {}) {
     ritmo: v.ritmo !== undefined ? num(v.ritmo, 1, 30) : antigo.ritmo ?? null,
     duracao: v.duracao !== undefined ? (['auto', '30', '60', '90', '180'].includes(String(v.duracao)) ? String(v.duracao) : '') : antigo.duracao || '',
     chamadaFinal: v.chamadaFinal !== undefined ? txt(v.chamadaFinal, 60).trim() : antigo.chamadaFinal || '',
-    // perfil do Eliel (motor/perfis.mjs): destino, áudio e legenda que o pedido não pode perder
-    perfilEliel: v.perfilEliel !== undefined ? (perfilElielValido(v.perfilEliel) && v.perfilEliel !== 'livre' ? v.perfilEliel : '') : antigo.perfilEliel || '',
-    destino: v.destino !== undefined ? txt(v.destino, 40).trim() : antigo.destino || '',
-    lufs: v.lufs !== undefined ? num(v.lufs, -24, -8) : antigo.lufs ?? null,
-    pico: v.pico !== undefined ? num(v.pico, -6, 0) : antigo.pico ?? null,
-    legendaTema: v.legendaTema !== undefined ? idSimples(v.legendaTema) : antigo.legendaTema || '',
-    cta: v.cta !== undefined ? txt(v.cta, 200).trim() : antigo.cta || '',
     legenda: v.legenda !== undefined ? txt(v.legenda, 300).trim() : antigo.legenda || '',
     descricao: v.descricao !== undefined ? txt(v.descricao, 4000).trim() : antigo.descricao || '',
     analise: v.analise !== undefined ? txt(v.analise, 6000).trim() : antigo.analise || '',
@@ -186,7 +156,6 @@ export function listarPerfis() {
       video: { formato: p.video.formato, orientacao: p.video.orientacao, estilo: p.video.estilo, visual: p.video.visual, transicao: p.video.transicao,
         marca: p.video.marca, musica: p.video.musica, duracao: p.video.duracao, chamadaFinal: p.video.chamadaFinal,
         regras: p.video.regras.length, arquivos: p.video.arquivos.length, webcam: !!p.video.webcam?.arquivo, modelo: !!p.video.modelo,
-        perfilEliel: p.video.perfilEliel, destino: p.video.destino, lufs: p.video.lufs, pico: p.video.pico, legendaTema: p.video.legendaTema,
         temProposta: fs.existsSync(path.join(pastaDoPerfil(p.id), 'proposta.json')),
         piloto: fs.existsSync(path.join(pastaDoPerfil(p.id), 'piloto.mp4')) },
     }))
@@ -203,7 +172,7 @@ export function salvarPerfil(d) {
   if (!p.modelos.length && !p.regras && !p.canal && !p.video.descricao && !p.video.formato && !p.video.regras.length)
     throw new Error('Escreva pelo menos sobre o canal (ou anexe um texto-modelo de roteiro).');
   let id = antigo ? antigo.id : slug(p.nome) || 'perfil';
-  if (!antigo) { const base = id; for (let i = 2; fs.existsSync(pastaDoPerfil(id)); i++) id = `${base}-${i}`.slice(0, 40); }
+  if (!antigo) id = idLivre(id, (x) => fs.existsSync(pastaDoPerfil(x)), 40);
   const final = { ...p, criado: antigo?.criado || new Date().toISOString(), alterado: new Date().toISOString() };
   gravarJson(arquivoDe(id), final);
   // a tela conferiu a proposta da IA e salvou: ela sai de "para conferir"; o piloto vira o modelo aprovado (se ainda não tem)
@@ -277,11 +246,6 @@ export function aplicarNoPedido(pedido, idPerfil, pastaVideo, { temWebcam = fals
   pedido.perfilCanal = p.id;
   pedido.perfilNome = p.nome;
   const v = p.video;
-  // perfil do Eliel: o pedido carrega perfil + LUFS/pico + tema de legenda (editar.mjs lê pedido.perfil/lufs)
-  if (v.perfilEliel) pedido.perfil = v.perfilEliel;
-  if (v.lufs !== null && v.lufs !== undefined) pedido.lufs = v.lufs;
-  if (v.pico !== null && v.pico !== undefined) pedido.pico = v.pico;
-  if (v.legendaTema) pedido.legendaTema = v.legendaTema;
   const materiais = [];
   for (const a of v.arquivos) {
     if (a.papel === 'referencia') continue;
@@ -348,6 +312,8 @@ export function blocoVideoDoPerfil(p, ped = {}) {
     v.duracao && v.duracao !== 'auto' && `duração ~${v.duracao} s`,
     v.chamadaFinal && `chamada final "${v.chamadaFinal}"`,
     v.legenda && `legenda: ${v.legenda}`,
+    v.lufs && `áudio ${v.lufs} LUFS${v.pico ? `, pico ${v.pico} dBTP` : ''}`,
+    v.perfilEliel && 'legenda v5 Anton sem caixa, centralizada, palavra lida amarela',
     v.webcam?.arquivo && `webcam do canal sempre (${v.webcam.modo === 'loop' ? 'em loop' : 'acompanhando'}, canto ${v.webcam.posicao}, ${v.webcam.formato === 'original' ? '"formato": "original" (mantém o quadro inteiro)' : v.webcam.formato}, tamanho ${v.webcam.tamanho}${v.webcam.borda ? `, borda ${v.webcam.borda}` : ''})`,
   ].filter(Boolean);
   const modelo = v.modelo && fs.existsSync(path.join(pastaDoPerfil(p.id), 'modelo-edicao.json'));
@@ -372,9 +338,6 @@ export function blocoVideoDoPerfil(p, ped = {}) {
     ped.materiaisPerfil?.length ? ['ARQUIVOS FIXOS DO CANAL (o app já copiou para esta pasta):', ...ped.materiaisPerfil.map((a) => `- ${a.arquivo} — ${PAPEIS[a.papel] || a.papel}${a.descricao ? `: ${a.descricao}` : ''}`)].join('\n') : '',
     ped.webcam?.arquivo?.startsWith('webcam-perfil') ? `A webcam do canal (${ped.webcam.arquivo}) já está no pedido.webcam: o motor põe sozinho (não escreva outra no edicao.json, a não ser que o roteiro peça).` : '',
     v.analise ? `Análise dos vídeos de referência do canal (o jeito de editar; nunca copiar conteúdo):\n${v.analise.slice(0, 3000)}` : '',
-    v.perfilEliel ? blocoPerfilEliel(v.perfilEliel) : '',
-    v.lufs !== null && v.lufs !== undefined ? `Áudio final em ${v.lufs} LUFS (pico até ${v.pico ?? -1.5} dBTP), medido antes de entregar. Legenda sem caixa, sem borda e sem linha em volta, centralizada no centro do quadro${v.legendaTema ? `, tema "${v.legendaTema}"` : ''}.` : '',
-    v.cta ? `Chamada final do canal: ${v.cta}.` : '',
     'Na conferência final, inclua as regras do canal na lista de itens e diga na última mensagem se alguma não deu para seguir.',
   ].filter(Boolean);
 }
@@ -393,7 +356,6 @@ export function promptPerfil(id, ajuste, temSaida, { perfil, pedido }) {
     'Para comandos, use só "node" (os scripts do motor, ou node -e para pequenas tarefas). Nunca rode node motor\\musica.mjs sem argumentos (ele grava um arquivo na pasta principal).',
     'Siga o CLAUDE.md e LEIA .claude\\docs\\perfis.md (o que é um PERFIL DE CANAL e o formato exato do proposta.json).',
     'Um perfil é DADO DO USUÁRIO: nunca mude motor\\visuais.mjs, as skills nem o CLAUDE.md por causa dele.',
-    'Regras do Eliel valem em todo perfil: legenda sem caixa/borda/linha, centralizada no centro do quadro; Instagram ~-18 LUFS (pico ≤-2 dBTP), YouTube -14 LUFS; nunca criança identificável em propaganda; nunca preço em comentário/DM.',
   ];
   let tarefa;
   if (ajuste && temSaida) {
@@ -484,16 +446,7 @@ export function criarPerfis({ RAIZ: raiz = RAIZ, PROJETOS, criarEditor, baixarLi
 
   async function gravarCorpo(req, destino) {
     fs.mkdirSync(path.dirname(destino), { recursive: true });
-    const temp = destino + '.parcial';
-    let tam = 0;
-    try {
-      await new Promise((ok, falha) => {
-        const out = fs.createWriteStream(temp);
-        req.on('data', (parte) => { tam += parte.length; if (tam > MAX_ARQUIVO_PERFIL) { req.destroy(); out.destroy(); falha(new Error(`Arquivo grande demais (máximo ${Math.round(MAX_ARQUIVO_PERFIL / 1e6)} MB por arquivo do perfil).`)); } });
-        req.pipe(out); out.on('finish', ok); out.on('error', falha); req.on('error', falha);
-      });
-    } catch (e) { try { fs.rmSync(temp, { force: true }); } catch { } throw e; }
-    fs.renameSync(temp, destino);
+    await receberArquivo(req, destino);
   }
 
   /** pasta do vídeo piloto (vídeo animado): o pedido já nasce com o perfil; a IA escreve o roteiro e o resto */
@@ -515,10 +468,11 @@ export function criarPerfis({ RAIZ: raiz = RAIZ, PROJETOS, criarEditor, baixarLi
     fs.writeFileSync(path.join(pasta, 'roteiro.txt'), pedido.roteiro);
   }
 
-  function iniciar(id, { ajuste = '', modelo = '' } = {}) {
+  // retomar = continuar uma criação que parou no meio (limite de uso da conta, programa fechado): não prepara o piloto de novo
+  function iniciar(id, { ajuste = '', modelo = '', retomar = false } = {}) {
     const ped = lerPedido(id);
-    if (ped.piloto && !ajuste) prepararPiloto(id);
-    return criador.iniciar(id, ajuste, modelo);
+    if (ped.piloto && !ajuste && !retomar) prepararPiloto(id);
+    return criador.iniciar(id, ajuste, modelo, '', { retomar });
   }
 
   async function rotas(req, res, rota, url, { json, lerCorpo }) {
@@ -605,7 +559,7 @@ export function criarPerfis({ RAIZ: raiz = RAIZ, PROJETOS, criarEditor, baixarLi
         }
         const pedido = { ...ped, status: 'aguardando' };
         gravarJson(path.join(P, 'pedido.json'), pedido);
-        return json(res, 200, iniciar(id, { ajuste, modelo: String(d.modelo || '') })), true;
+        return json(res, 200, iniciar(id, { ajuste, modelo: String(d.modelo || ''), retomar: d.retomar === true })), true;
       }
       if (acao === '/edicao' && req.method === 'GET') return json(res, 200, criador.estado(id) || { status: baixando.has(id) ? 'na-fila' : null, etapas: baixando.has(id) ? [{ t: Date.now(), tipo: 'sistema', texto: baixando.get(id).erro ? `Não consegui baixar o vídeo: ${baixando.get(id).erro}` : `Baixando o vídeo de referência: ${baixando.get(id).pct || 0}%` }] : [] }), true;
       if (acao === '/cancelar' && req.method === 'POST') return json(res, 200, { ok: criador.cancelar(id) }), true;

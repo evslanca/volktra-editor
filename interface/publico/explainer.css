@@ -1,0 +1,17 @@
+/* Catálogo Explainer — denso, escaneável, 4 por linha em telas largas */
+.ex-titulo { margin-top: 44px; }
+.ex-barra { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 16px; }
+.ex-busca { max-width: 520px; }
+.ex-grade { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1100px) { .ex-grade { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .ex-grade { grid-template-columns: 1fr; } }
+.ex-cartao h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex-paleta { display: flex; height: 34px; border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+.ex-paleta span { flex: 1; }
+.ex-pag { display: flex; align-items: center; gap: 12px; justify-content: center; margin: 18px 0 8px; flex-wrap: wrap; }
+.ex-modal { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: none; align-items: center; justify-content: center; z-index: 90; padding: 18px; }
+.ex-modal.aberto { display: flex; }
+.ex-modal-caixa { width: min(1100px, 100%); background: var(--fundo2, #101812); border: 1px solid var(--borda, #2a3a2e); border-radius: 14px; overflow: hidden; }
+.ex-modal-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+.ex-modal-topo b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex-modal iframe { width: 100%; aspect-ratio: 16/9; border: 0; display: block; background: #000; }

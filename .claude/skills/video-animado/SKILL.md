@@ -18,8 +18,23 @@ O trabalho do Claude é **transformar o roteiro em cenas** no `edicao.json` — 
 > **Marca** (`pedido.marca`): copie `"marca": "<id>"` para o edicao.json. Logo, vinhetas e (animado/carrossel) cores, fontes e @ saem sozinhos
 > (motormarca.mjs). Use as `hashtags` do pedido na legenda do post. O que o pedido trouxer explícito (cores, fonte, chamada) vence a marca.
 
+## Várias vozes (história com mais de um personagem)
+Cada personagem tem o próprio áudio (`pedido.personagens.lista`) e o roteiro diz quem fala (`MARIA: Você ouviu isso?`).
+`node motor\personagens.mjs --pasta video-X` reconhece cada áudio, corta fala por fala, monta tudo na ordem do roteiro com as vozes no mesmo
+volume (`narracao_montada.wav`) e grava `palavras.json` (texto certo do roteiro + quem fala) e `falas.json`. Pelo "Editar agora" o app já fez isso.
+1. No edicao.json: `"narracao": "narracao_montada.wav"` (áudio único com todos: o nome que ele imprime) + a `legenda` do pedido.
+   Nunca `transcrever.mjs` (perderia quem fala). `--falas` lista as falas com número e tempo.
+2. Cada cena: **`"naFala": 7`** (entra junto com a fala 7) no lugar do `t`. Troque de cena quando muda quem fala ou o que acontece.
+3. **Mostre quem está falando**: `avatar` com `"voz": "maria"` em cada personagem (a boca mexe só na fala dele) e a câmera nele
+   (`"foco": 1`); `conversa` com `"vozA": "maria", "vozB": "joao"`; sem o kit, `apresentador.poses` com uma imagem por personagem +
+   `"pose": "maria"` na cena. O mesmo personagem com o mesmo visual do começo ao fim.
+4. A legenda já sai na cor de cada um. `legenda.nomes: true` = nome em cima · `legenda.cores: { "maria": "#FF5C8A" }` · `legenda.personagens: false` = uma cor só.
+5. Ajustes: `"pausaFalas": 0.4` (entre falas), `"pausas": { "7": 1.5 }` (silêncio antes da fala 7), `"volume": 0.8` num personagem → rode de novo (rápido:
+   os áudios já reconhecidos ficam guardados). Roteiro que não diz quem fala (código 3 ou 4): escreva `dialogo.txt` ("NOME: fala", na ordem) e rode.
+6. Última mensagem: falas sem áudio, falas marcadas CONFERIR e os avisos que ele imprimiu.
+
 ## Passo a passo
-1. Leia `pedido.json` e `roteiro.txt`: `fala` (narracao | nenhuma), `visual`, `duracao` (auto | 30 | 60 | 90 | 180 s),
+1. Leia `pedido.json` e `roteiro.txt`: `fala` (narracao | nenhuma), `personagens` (história com várias vozes: ver "Várias vozes"), `visual`, `duracao` (auto | 30 | 60 | 90 | 180 s),
    `chamadaFinal`, `musica`, `orientacao`, `legenda`, `materiais` (imagens em `materiais\`). **Olhe cada material**
    (Read na imagem) para saber o que é e onde encaixa.
 2. Escreva o roteiro das cenas (ver "Critério"). Se o roteiro for só um assunto, escreva você o conteúdo.
@@ -30,6 +45,7 @@ O trabalho do Claude é **transformar o roteiro em cenas** no `edicao.json` — 
    `node motor\conferir.mjs --pasta video-X --palavras` (skill **escutar-fala**: corrigir em `correcoes`). Depois dê a
    cada cena um `t` = início da frase que fala dela (tempo do `palavras.json` + `narracaoInicio` 0,25, entrando ~0,15 s antes)
    e, nas listas, `ts` com o tempo em que cada item é falado. Copie o bloco `legenda` do pedido.
+   **Várias vozes** (`pedido.personagens`): NÃO rode o transcrever; siga "Várias vozes" acima.
    **Sem narração**: não use `t`; o motor calcula pelo tempo de leitura. Para bater a `duracao` pedida, rode
    `node motor\animado.mjs --pasta video-X --tempos` e ajuste `ritmo` (0,8–1,3) ou `dur` de algumas cenas.
 5. `node motor\animado.mjs --pasta video-X --previa` → `trabalho\previa-*.jpg` (1 quadro por cena, segundos).
@@ -53,7 +69,11 @@ explicitamente é obrigatório**: o vídeo tem que ter cada cena, elemento e efe
    qualquer estilo). Pedido do roteiro **vence** a regra do estilo (ex.: o estilo é sem 3D, mas ele pediu um 3D = faça o 3D);
    só o que ele não detalhou segue o estilo. Mantenha a cara do estilo nos pedidos extras (cores da paleta, mesmas fontes).
    Exceção: `pedido.tresD: "nenhum"` vale para o 3D que VOCÊ decidiria; 3D pedido no roteiro entra mesmo assim.
-2. **`"estilo": "livre"`** (sem estilo fixo): o **roteiro é o projeto**. Siga-o momento a momento: tempos (`[0:03–0:08]`),
+2. **`"estilo": "livre"`** (sem estilo fixo): o usuário é o **DIRETOR** e o roteiro (mais os `pedido.momentos` que ele marcou na tela,
+   `[{ de, ate, texto }]`) é a planta. Execute **exatamente**: cada momento vira cena(s) na ordem e no tempo pedidos; não troque um pedido
+   por uma ideia "melhor", não junte nem pule momentos, não ponha cenas suas no meio que mudem o que ele pediu. Antes do render final,
+   escreva `trabalho\livre-checklist.md` (uma linha por momento: tempo no vídeo + [feito] / [feito diferente: por quê] / [não deu: por quê],
+   conferido na folha) e resuma essa lista na última mensagem. Siga momento a momento: tempos (`[0:03–0:08]`),
    tipo de cena, 3D, transição de cada troca, cores, textos, tudo como ele escreveu. Monte o `edicao.json` com
    `"estilo": "padrao"` como base técnica (paleta = `pedido.visual`) — ou, se o roteiro descrever claramente a cara de um
    estilo ("cara de telejornal", "neon gamer", "caderno"), use esse estilo como base. Onde o roteiro não disser nada, decida
@@ -64,6 +84,11 @@ explicitamente é obrigatório**: o vídeo tem que ter cada cena, elemento e efe
 4. **Antes de entregar**, faça a lista dos pedidos do roteiro e confira um por um na prévia/folha (`folha.mjs --de final`).
    Pedido que **nenhuma cena faz** (nem do motor, nem do kit, nem as cenas do usuário) → **crie uma CENA DO USUÁRIO** (seção abaixo);
    só o que for pequeno demais para valer uma cena (um detalhe de cor, um efeito de meio segundo) vira "o mais parecido" + aviso.
+
+## Perfil do canal (`pedido.perfilCanal`)
+O vídeo é de um canal com padrão salvo (formato, visual, som, regras, modelo aprovado, arquivos fixos em `materiais\perfil\`): leia
+`.claude\docs\perfis.md` e siga o bloco "PERFIL DO CANAL" do pedido. Ordem: CLAUDE.md > roteiro deste vídeo > regras do canal > modelo
+aprovado > seu critério. Ajuste com "⭐ Guardar no perfil" = escrever a regra geral em `trabalho\regra-perfil.txt`.
 
 ## CENAS DO USUÁRIO — quando o pedido pede algo que ainda não existe (REGRA)
 O programa cresce com o usuário: o que ele pede e não existe vira uma cena nova na **biblioteca dele** (`cenas\<id>\`, menu **Cenas**),

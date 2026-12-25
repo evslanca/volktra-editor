@@ -36,6 +36,11 @@ Pedido vem da interface (menu **Vídeo animado**) com `pedido.json` (`formato`/`
   Som `tique` (seno, sem ruído) para contagens rápidas: o `tecla` (ruído) em sequência estoura o pico no AAC.
   `"fundo": "preto"` no edicao.json (estilo cinetico) = preto puro em todas as cenas.
   Textos: `|` quebra · `*palavra*` destaque · `{palavra}` caixa · `~palavra~` itálico serifado. Ícone = nome, emoji ou `materiais/arquivo.png`.
+- **Várias vozes** (`motor\personagens.mjs`, campos completos no topo dele): `personagens: { modo: "separadas" | "juntas", lista: [{ id, nome, cor, arquivos, volume }],
+  semDono }` no pedido/edicao, ou só a pasta `vozes\` do vídeo (`maria.mp3`, `maria-02.mp3`, `maria\*.mp3`). Cada um grava as falas em sequência ou um áudio
+  por fala; a ordem dos arquivos não importa, áudio no personagem errado é trocado pela fala, frase repetida fica só a última. `(pausa 2s)` no roteiro =
+  silêncio; fala terminada em "—" = interrompida. Linha sem nome = narrador ou quem falava antes. "juntas" = um áudio só com todos: nada é cortado, só
+  descobre quem fala. O motor vê UMA narração; toda cena recebe `vozes: [{ quem, t0, t1 }]` (cenas do usuário podem usar). Reconhecido em `trabalho\vozes\`.
 - Sem narração: tempo de cada cena = tempo de leitura (`ritmo` ajusta); com narração: `t`/`ts` das cenas pelos tempos do `palavras.json`.
 - Sons automáticos: som de troca em cada cena conforme a transição (whoosh; chicote/flash = whoosh-curto; glitch/pixels = glitch;
   escurecer/desfoque = whoosh-longo; estilo caderno = pagina), pop em cada item, ding em número/vencedor, subida + ding na resposta de
@@ -69,7 +74,8 @@ edição: nunca copiar logo, personagem, foto ou música de vídeos de referênc
     giro, cards, tempos, textos…) e o pedido do roteiro vence a regra do estilo;
   - **`"estilo": "livre"`** no `pedido.json` (cartão "Livre" na tela, ou clicar de novo no estilo marcado) → sem estilo fixo:
     o vídeo segue o roteiro momento a momento; base técnica `padrao` com a paleta do pedido (ou o estilo que o roteiro descrever);
-    o que não foi dito, o Claude decide. O `animado.mjs` aceita `"livre"` como `padrao`.
+    o que não foi dito, o Claude decide. O `animado.mjs` aceita `"livre"` como `padrao`. A tela tem "Momentos do vídeo" (`pedido.momentos`:
+    `[{ de, ate, texto }]`), feitos à risca; a IA entrega `trabalho\livre-checklist.md` (cada momento feito / diferente / não deu).
   - antes de entregar, conferir item por item se cada pedido do roteiro está no vídeo; o que não deu → avisar.
 - **Estilo = MOLDE do vídeo**: todo vídeo animado pedido com ele sai daquele jeito. Menu **Estilos de vídeo** (Biblioteca;
   `GET /api/estilos/biblioteca`, módulo `EB` no index.html): todos os estilos do `ESTILOS` (os do programa e os criados), com miniatura,
@@ -196,11 +202,10 @@ O `animado.mjs` serve `node_modules\three` em `/three/` (importmap) e o `tres.js
   Critério de qual objeto usar para cada assunto: skill **video-animado**.
 
 ## Foto para thumbnail e quadro em pé (animado.mjs)
-- `--foto SEG [--saida trabalho/foto.jpg] [--expr feliz|assustado|bravo|decidido|preocupado|cansado] [--olhar] [--aproximar 1.5] [--com-textos]`:
-  um quadro limpo no tamanho do vídeo (sem legenda; sem selo, transição e moldura; no mundo de blocos também sem título, placa e HUD).
-  Expressão, olhar para a câmera e aproximar valem para o personagem de blocos. A tela usa no menu Thumbnail ("📸 Foto do motor").
+- `--foto SEG [--saida trabalho/foto.jpg] [--com-textos]`:
+  um quadro limpo no tamanho do vídeo (sem legenda; sem selo, transição e moldura). A tela usa no menu Thumbnail ("📸 Foto do motor").
 - `--orientacao vertical` (com `--trecho`, `--t`, `--previa`): as mesmas cenas desenhadas em pé (1080x1920). As cenas 2D se ajeitam
-  sozinhas; no mundo de blocos a câmera fica onde estava e a lente fecha (`--zoom-vertical 2.2`). Usado pelos cortes em pé
+  sozinhas. Usado pelos cortes em pé
   (skill cortes, "Cortes de vídeo animado").
 
 ## CENAS DO USUÁRIO (biblioteca `cenas\`, `motor\cenas.mjs`, menu Cenas)

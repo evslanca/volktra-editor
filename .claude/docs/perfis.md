@@ -20,7 +20,6 @@ projetos\perfis\<id>\
 ```
 Código: `interface\perfis.mjs` (dados, rotas, tarefa da IA) + `interface\publico\perfis.js` (tela `PF`). Os perfis antigos de
 `projetos\perfis-roteiro\<id>.json` são copiados para cá na primeira vez (a pasta antiga fica como está).
-**Canais do Eliel semeados uma vez** (`semeados-eliel.json`; apagado não volta): LaColmeia (@lacolmeia3d, **-18 LUFS**), @eliellanca (**-14 LUFS**) e canal 3D+IA (**-14 LUFS**), com legenda sem caixa centralizada. O `video` do perfil estende o upstream com `perfilEliel`, `destino`, `lufs` (-24..-8), `pico` (-6..0), `legendaTema` e `cta`; aplicar o perfil grava `perfilCanal` + `perfil`/`lufs`/`pico`/`legendaTema` no pedido (o pedido nunca perde o perfil/LUFS). Perfis fixos do motor: `GET /api/perfis/eliel`. **Upload de arquivo do perfil: teto de 500 MB** (cliente e servidor).
 
 ## `perfil.json` → `video`
 | Campo | O que é |
