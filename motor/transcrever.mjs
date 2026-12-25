@@ -2,7 +2,7 @@
 // VolktraEditor — transcreve a fala de um vídeo com o Whisper local (tempo de cada palavra)
 // Uso (na pasta principal do VolktraEditor):
 //   node motor\transcrever.mjs --pasta video-NOME [--video ARQUIVO.mp4] [--modelo Xenova/whisper-small] [--janela 10|20]
-//                              [--paralelo N]
+//                              [--paralelo N] [--saida ARQ.json]   (--saida: grava ali e não mexe no palavras.json; usado pelo personagens.mjs)
 // O vídeo vem do --video ou do "video"/"narracao" do edicao.json (ou do pedido.json). Gera video-NOME\palavras.json
 // Modelos do Whisper ficam em modelos-voz\ (o instalador baixa; senão baixa no primeiro uso).
 //
@@ -23,7 +23,7 @@ import os from 'node:os';
 import { spawnSync, spawn } from 'node:child_process';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { exigirFfmpeg, transformers, resolverPasta } from './dependencias.mjs';
+import { exigirFfmpeg, transformers, resolverPasta, carregarWhisper, temWhisper, apagarModelo, ERRO_MODELO_QUEBRADO } from './dependencias.mjs';
 import { limpar } from './fala.mjs';
 
 const SR = 16000;
@@ -38,7 +38,7 @@ if (process.argv.includes('--ajudante')) {
   const responder = (o) => process.stdout.write('R ' + JSON.stringify(o) + '\n');
   const tr = await transformers();
   let asr;
-  try {
+  try { // sem consertar aqui: se o modelo estiver estragado, quem apaga e baixa de novo é o processo principal (1 só)
     asr = await tr.pipeline('automatic-speech-recognition', arg('modelo'), {
       device: 'cpu', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' },
       session_options: { intraOpNumThreads: +arg('threads') || 1, interOpNumThreads: 1 },
@@ -73,6 +73,12 @@ async function principal() {
   // tutorial sem narração: a fala sai da gravação de tela já montada (trabalho\tela.mp4, feita pelo tutorial.mjs)
   const fonteRel = arg('video', cfg.narracao || cfg.video || (cfg.tipo === 'tutorial' ? 'trabalho/tela.mp4' : '')
     || pedido.narracao || (pedido.videos?.length > 1 ? 'juntado.mp4' : pedido.videos?.[0]) || '');
+  // várias vozes (motor\personagens.mjs): o palavras.json já diz quem fala cada palavra; transcrever por cima apagaria isso
+  if (arg('video') === undefined && lerJson(path.join(PASTA, 'palavras.json')).origem === 'personagens' && (!cfg.narracao || cfg.narracao === lerJson(path.join(PASTA, 'falas.json')).narracao)) {
+    console.log('A fala deste vídeo já foi reconhecida, com quem fala cada parte (motor\\personagens.mjs). Não precisa transcrever: use o palavras.json e o falas.json. Mudou um áudio? Rode o personagens.mjs de novo.');
+    process.exit(0);
+  }
+  const SAIDA = arg('saida');
   const VIDEO = path.resolve(PASTA, fonteRel);
   if (!fonteRel || !fs.existsSync(VIDEO)) { console.log('Não achei o vídeo/áudio para transcrever:', VIDEO); process.exit(2); }
   const MODELO = arg('modelo', MODELO_PADRAO);
@@ -108,7 +114,7 @@ async function principal() {
   // silêncio: RMS do miolo do pedaço abaixo de ~-50 dBFS = nada a reconhecer
   const rms = (a0, a1) => { let s = 0, n = 0; for (let i = a0; i < a1; i += 4) { s += audio[i] * audio[i]; n++; } return Math.sqrt(s / Math.max(1, n)); };
   let pulados = 0;
-  const fila = faltam.filter((ini) => {
+  let fila = faltam.filter((ini) => {
     if (rms(Math.floor(ini * SR), Math.floor(Math.min(DUR, ini + JANELA) * SR)) < 0.003) { parcial.feitos[ini] = { p: [] }; pulados++; return false; }
     return true;
   });
@@ -137,8 +143,15 @@ async function principal() {
     const parar = () => filhos.forEach((f) => { try { f.kill(); } catch {} });
     process.on('SIGINT', () => { parar(); gravar(); process.exit(130); });
     process.on('SIGTERM', () => { parar(); gravar(); process.exit(143); });
-    try {
-      await new Promise((ok, falha) => {
+    // modelo faltando: baixa aqui, 1 vez (os ajudantes rodam juntos e baixariam ao mesmo tempo no mesmo arquivo)
+    if (!temWhisper(MODELO)) {
+      console.log(`Baixando ${MODELO} (só na primeira vez)...`);
+      try { await (await carregarWhisper(MODELO, { device: 'cpu' })).dispose?.(); }
+      catch (e) { console.log('Não consegui baixar o modelo do Whisper:', e.message, '— confira a internet e rode de novo.'); process.exit(1); }
+    }
+    const rodarAjudantes = () => {
+      prox = 0; fila = fila.filter((i0) => !parcial.feitos[i0]);
+      return new Promise((ok, falha) => {
         let vivos = PARALELO, erroFatal = null;
         for (let w = 0; w < PARALELO; w++) {
           const f = spawn(process.execPath, [ARQ, '--ajudante', '--audio', audioArq, '--modelo', MODELO, '--threads', String(threads)], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
@@ -174,6 +187,16 @@ async function principal() {
           });
         }
       });
+    };
+    try {
+      try { await rodarAjudantes(); } catch (e) {
+        // arquivo do modelo estragado (download interrompido antes): apaga, baixa de novo aqui e tenta mais 1 vez
+        if (!ERRO_MODELO_QUEBRADO.test(e.message)) throw e;
+        console.log(`O modelo ${MODELO} estava com arquivo estragado (download interrompido). Apagando e baixando de novo...`);
+        apagarModelo(MODELO);
+        await (await carregarWhisper(MODELO, { device: 'cpu' })).dispose?.();
+        await rodarAjudantes();
+      }
     } catch (e) { console.log('O reconhecimento parou:', e.message); process.exit(1); }
     // algum pedaço ficou sem resposta (ajudante caiu no fim)? não grava resultado incompleto
     if (inicios.some((i0) => !parcial.feitos[i0])) { console.log('O reconhecimento parou antes do fim. Rode de novo: continua de onde parou.'); process.exit(1); }
@@ -183,11 +206,11 @@ async function principal() {
   const brutas = inicios.flatMap((ini) => parcial.feitos[ini]?.p || []);
   const palavras = limpar(brutas);
   if (brutas.length - palavras.length) console.log(`Limpeza: ${brutas.length - palavras.length} palavra(s) tiradas (marcações de som e repetições do Whisper).`);
-  fs.writeFileSync(path.join(PASTA, 'palavras.json'), JSON.stringify({ duracao: DUR, texto: palavras.map((p) => p.w).join(' '), palavras }, null, 1));
-  fs.writeFileSync(path.join(TRAB, 'transcricao.json'), JSON.stringify({ chave: CHAVE, fonte: fonteRel, modelo: MODELO, palavras: palavras.length, duracao: DUR, em: new Date().toISOString() }, null, 1));
+  fs.writeFileSync(SAIDA || path.join(PASTA, 'palavras.json'), JSON.stringify({ duracao: DUR, texto: palavras.map((p) => p.w).join(' '), palavras }, null, 1));
+  if (!SAIDA) fs.writeFileSync(path.join(TRAB, 'transcricao.json'), JSON.stringify({ chave: CHAVE, fonte: fonteRel, modelo: MODELO, palavras: palavras.length, duracao: DUR, em: new Date().toISOString() }, null, 1));
   fs.rmSync(parcialArq, { force: true });
   fs.rmSync(audioArq, { force: true }); fs.rmSync(audioInfo, { force: true });
-  console.log(palavras.length, 'palavras ->', path.join(PASTA, 'palavras.json'));
+  console.log(palavras.length, 'palavras ->', SAIDA || path.join(PASTA, 'palavras.json'));
   console.log('FIM ' + JSON.stringify({ palavras: palavras.length, duracao: +DUR.toFixed(1), segundos: Math.round((Date.now() - t0) / 1000) }));
   process.exit(0);
 }

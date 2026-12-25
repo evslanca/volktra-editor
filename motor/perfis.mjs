@@ -59,7 +59,7 @@ export function blocoPerfil(id) {
   const p = PERFIS[id];
   return [
     `PERFIL DO CANAL: ${p.nome}. Destino: ${p.destino}. Áudio final em ${p.lufs} LUFS (pico até ${p.pico} dBTP), medido antes de entregar.`,
-    `Legenda: tema "${p.legendaTema}", sem caixa, sem borda e sem linha em volta, centralizada no centro do quadro (horizontal), só texto com contorno forte.`,
+    `Legenda: tema "${p.legendaTema}", padrão aprovado v5 (Eliel 20/12/2026): trechos curtos de 2-4 palavras por frame, nunca frase inteira; Anton maiúscula grande (~108px em 1080x1920), sem caixa, sem borda e sem linha em volta, centralizada no centro exato do quadro, só texto com contorno forte; palavra sendo lida em amarelo #FFC928 no tempo da voz, layout fixo (só a cor muda), legível no celular sem zoom. Âncora do meio: frase composta curta fiel ao roteiro, nunca palavra solta sozinha (ex.: SOBRE O MAR, COMEÇOU A AFUNDAR, ELE DISSE: VEM); frase longa em duas linhas equilibradas; Anton grande (~124px) dourada/coral por emoção, nunca serifada decorativa; tempero: pop elástico na frase falada, brilho suave + shine uma vez, traço pincel sob a última linha, fade de saída; sem cobrir rosto.`,
     p.cta ? `Chamada final: ${p.cta}.` : '',
     ...p.regras.map((r) => `- ${r}`),
   ].filter(Boolean).join('\n');

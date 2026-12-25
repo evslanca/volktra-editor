@@ -1,7 +1,7 @@
 // =====================================================================================
-// VolktraEditor — CONFERE A INSTALAÇÃO (roda no fim do "Instalar VolktraEditor.bat")
+// VolktraEditor — CONFERE A INSTALAÇÃO (roda no "Instalar VolktraEditor.bat", no "Consertar" e depois de atualizar)
 // Também serve para diagnosticar: node motor\instalar.mjs
-//   --sem-modelos   não baixa os modelos do Whisper (só confere)
+//   --sem-modelos   não baixa os modelos do Whisper (1ª instalação: as boas-vindas do programa baixam com barra de progresso)
 // Confere: Node, bibliotecas, ffmpeg, placa de vídeo (codificador), navegador, fontes do Windows,
 // modelos do Whisper (baixa se faltar) e o Claude Code. Sai com erro se faltar algo obrigatório.
 // =====================================================================================
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { RAIZ, PASTA_MODELOS_VOZ, PASTA_CLAUDE, ffmpeg, playwright, transformers } from './dependencias.mjs';
+import { RAIZ, PASTA_CLAUDE, ffmpeg, playwright, carregarWhisper, temWhisper, apagarModelo, ERRO_MODELO_QUEBRADO } from './dependencias.mjs';
 import { PASTA_FONTES, FONTE_PADRAO } from './fontes.mjs';
 import { sincronizarFontes } from './premium.mjs';
 
@@ -55,7 +55,7 @@ etapa('3. Navegador (para o vídeo tutorial)');
   else aviso('Não achei o Edge nem o Chrome. O formato "vídeo tutorial" precisa de um deles (o Edge já vem no Windows).');
   // three.js (elementos 3D do vídeo animado)
   if (fs.existsSync(path.join(RAIZ, 'node_modules', 'three', 'build', 'three.module.js'))) ok('three.js (elementos 3D)');
-  else aviso('Falta o three.js: os vídeos animados com 3D não vão funcionar. Rode de novo o "Instalar VolktraEditor.bat".');
+  else aviso('Falta o three.js: os vídeos animados com 3D não vão funcionar. No programa: Saúde do programa › Consertar o VolktraEditor.');
 }
 
 // ------------------------------------------------------------------ 4. fontes do Windows (não vêm no pacote: são da Microsoft)
@@ -68,7 +68,6 @@ for (const [arq, nome] of [['ariblk.ttf', 'Arial Black'], ['impact.ttf', 'Impact
   const origem = path.join(WIN_FONTES, arq);
   if (fs.existsSync(origem)) { fs.copyFileSync(origem, destino); ok(`${nome} copiada do Windows`); }
   else if (arq === FONTE_PADRAO) falha(`Falta a fonte ${nome} (${arq}), que é a padrão da legenda. Ela vem com o Windows: confira C:\\Windows\\Fonts.`);
-  else if (arq === 'ariblk.ttf') aviso('Sem a Arial Black (só existe no Windows): a legenda usa a Montserrat 900 da biblioteca.');
   else aviso(`Falta a fonte ${nome} (${arq}). Não é obrigatória.`);
 }
 const doKit = sincronizarFontes(); // Kit Premium instalado: as fontes dele vão para fontes\\
@@ -79,24 +78,29 @@ ok(`${qtd} fontes na biblioteca`);
 // ------------------------------------------------------------------ 5. modelos do Whisper (legenda automática)
 etapa('5. Reconhecimento de fala (Whisper local)');
 const MODELOS = ['Xenova/whisper-small', 'Xenova/whisper-base'];
-const temModelo = (m) => fs.existsSync(path.join(PASTA_MODELOS_VOZ, ...m.split('/'), 'onnx', 'decoder_model_merged_quantized.onnx'));
-if (process.argv.includes('--sem-modelos')) MODELOS.forEach((m) => (temModelo(m) ? ok(m) : aviso(`${m} ainda não baixado (baixa no primeiro uso)`)));
+if (process.argv.includes('--sem-modelos')) MODELOS.forEach((m) => (temWhisper(m) ? ok(m) : console.log(`  [DEPOIS] ${m}: o programa baixa na primeira abertura (ou no primeiro uso)`)));
 else {
-  const tr = await transformers();
   for (const m of MODELOS) {
-    const ja = temModelo(m);
+    const ja = temWhisper(m);
     if (!ja) console.log(`  Baixando ${m} (só na primeira vez; ${m.endsWith('small') ? '~240' : '~75'} MB)...`);
     try {
-      const asr = await tr.pipeline('automatic-speech-recognition', m, { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' } });
-      await asr(new Float32Array(16000), { language: 'portuguese', task: 'transcribe' }); // 1 s de silêncio: confere se roda
-      await asr.dispose?.();
+      // arquivo estragado (download interrompido antes) → carregarWhisper apaga e baixa de novo sozinho
+      const asr = await carregarWhisper(m);
+      try { await asr(new Float32Array(16000), { language: 'portuguese', task: 'transcribe' }); } // 1 s de silêncio: confere se roda
+      finally { await asr.dispose?.(); }
       ok(`${m}${ja ? '' : ' (baixado)'}`);
-    } catch (e) { falha(`${m}: ${e.message}. Confira a internet e rode o instalador de novo.`); }
+    } catch (e) {
+      const quebrado = ERRO_MODELO_QUEBRADO.test(String(e?.message || e));
+      if (quebrado) apagarModelo(m); // não deixa o arquivo ruim para a próxima vez
+      falha(`${m}: ${e.message}. ${quebrado
+        ? 'O download chegou incompleto duas vezes (internet instável, antivírus ou firewall bloqueando huggingface.co). O arquivo ruim foi apagado: rode o instalador de novo, de preferência noutra internet.'
+        : 'Confira a internet e rode o instalador de novo.'}`);
+    }
   }
 }
 
-// ------------------------------------------------------------------ 6. Claude Code (é ele quem monta a edição)
-etapa('6. Agente editor-chefe (Muse padrão)');
+// ------------------------------------------------------------------ 6. Assistente de IA (é ele quem monta a edição)
+etapa('6. Assistente de IA');
 // o instalador oficial às vezes não põe %USERPROFILE%\.local\bin no PATH do Windows: aí o claude fica instalado mas
 // "não é reconhecido como comando". Acrescenta a pasta no PATH do usuário (de vez, sem precisar de administrador).
 if (process.platform === 'win32' && PASTA_CLAUDE && fs.existsSync(path.join(PASTA_CLAUDE, 'claude.exe'))) {
@@ -118,25 +122,17 @@ if (process.platform === 'win32' && PASTA_CLAUDE && fs.existsSync(path.join(PAST
   if (saida.endsWith('OK')) ok('Pasta do Claude Code acrescentada ao PATH do Windows (o comando "claude" passa a funcionar em qualquer terminal novo)');
   else if (!saida.endsWith('JA')) aviso(`Não consegui pôr a pasta do Claude Code no PATH do Windows. Se o comando "claude" não for reconhecido, acrescente ${PASTA_CLAUDE} ao PATH do usuário.`);
 }
-ok('Muse (padrão): pedidos entram na fila local projetos\\fila-muse e ele monta a edição');
-// assistente de IA opcional: --ia <claude|codex|antigravity|gemini> (o instalador pergunta) passa a valer no programa;
-// sem --ia, nada muda (o Muse continua o padrão)
+// assistente de IA: --ia <claude|codex|antigravity|gemini> (o instalador pergunta) passa a valer no programa
 {
-  const { IAS, adaptador, versaoIA, salvarEscolha } = await import('../interface/ias.mjs');
+  const { IAS, adaptador, versaoIA, escolha, salvarEscolha } = await import('../interface/ias.mjs');
   const i = process.argv.indexOf('--ia'), pedida = i > 0 ? String(process.argv[i + 1] || '') : '';
-  if (pedida && IAS.includes(pedida)) {
-    salvarEscolha({ ia: pedida });
-    try {
-      const pasta = path.join(RAIZ, 'projetos');
-      fs.mkdirSync(pasta, { recursive: true });
-      fs.writeFileSync(path.join(pasta, 'agente-escolha.json'), JSON.stringify({ agente: pedida }, null, 1), 'utf8');
-    } catch { }
-  }
+  if (pedida && IAS.includes(pedida)) salvarEscolha({ ia: pedida });
+  const ia = escolha().ia;
   for (const id of IAS) {
     const v = versaoIA(id), A = adaptador(id);
-    if (v.ok) ok(`${A.nome} ${v.versao}${id === pedida ? '  ← agente escolhido' : ' (opcional, no menu lateral)'}`);
-    else if (id === pedida) aviso(`${A.nome} (o agente escolhido) não foi encontrado. Rode o instalador de novo e escolha ele, ou volte para o Muse no menu lateral.`);
-    else aviso(`${A.nome} não encontrado (opcional: só precisa se for trocar o agente no menu lateral).`);
+    if (v.ok) ok(`${A.nome} ${v.versao}${id === ia ? '  ← IA escolhida' : ''}`);
+    else if (id === ia && process.argv.includes('--sem-modelos')) console.log('  [DEPOIS] A IA você escolhe, instala e conecta pela tela do programa');
+    else if (id === ia) aviso(`${A.nome} (a IA escolhida) não foi encontrado. Sem ele dá para usar a interface e o aprimorador de voz, mas não editar os vídeos. No programa: menu Assistentes de IA.`);
   }
 }
 

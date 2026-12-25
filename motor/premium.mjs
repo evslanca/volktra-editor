@@ -79,8 +79,8 @@ export function listarJsonKit(pasta) {
 }
 export const lerJsonKit = (rel) => (temPremium() ? lerJson(path.join(PASTA_PREMIUM, rel)) : null);
 
-/** fontes do programa (vêm no VolktraEditor grátis): Arial Black e Impact (o instalador copia do Windows) + as do carrossel */
-export const FONTES_DO_PROGRAMA = ['ariblk.ttf', 'impact.ttf', 'montserrat-900.ttf', 'poppins-500.ttf', 'instrument-serif-400i.ttf'];
+/** fontes do programa (vêm no VolktraEditor grátis): Anton (padrão da legenda), Arial Black e Impact (o instalador copia do Windows) + as do carrossel */
+export const FONTES_DO_PROGRAMA = ['anton-400.ttf', 'ariblk.ttf', 'impact.ttf', 'montserrat-900.ttf', 'poppins-500.ttf', 'instrument-serif-400i.ttf'];
 
 /** catálogo das fontes do kit (premium\fontes\fontes.json: origem e licença de cada uma) */
 export const catalogoFontesKit = () => (temPremium() ? lerJson(path.join(PASTA_PREMIUM, 'fontes', 'fontes.json')) || {} : {});

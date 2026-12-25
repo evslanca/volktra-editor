@@ -14,10 +14,11 @@ import { fileURLToPath } from 'node:url';
 import { catalogoFontesKit } from './premium.mjs';
 
 export const PASTA_FONTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'fontes');
-// Arial Black é o padrão aprovado em 08/11/2026, mas ela só existe no Windows.
-// Fora do Windows (ou sem a fonte copiada), a legenda usa a Montserrat 900 que já
-// vem na biblioteca (OFL, peso parecido) em vez de quebrar a instalação/render.
-export const FONTE_PADRAO = fs.existsSync(path.join(PASTA_FONTES, 'ariblk.ttf')) ? 'ariblk.ttf' : 'montserrat-900.ttf';
+// Anton é a fonte do padrão aprovado de legenda + âncora (v5 do Pedro, Eliel
+// 20/12/2026) e vem embarcada na biblioteca (OFL). Sem ela, cai para a Arial
+// Black do Windows e, por último, para a Montserrat 900, sem quebrar o render.
+export const FONTE_PADRAO = ['anton-400.ttf', 'ariblk.ttf', 'montserrat-900.ttf']
+  .find((f) => fs.existsSync(path.join(PASTA_FONTES, f))) || 'montserrat-900.ttf';
 const ARQ_CATALOGO = path.join(PASTA_FONTES, 'fontes.json');
 const EXT = ['.ttf', '.otf'];
 
@@ -137,7 +138,7 @@ export function listarFontes() {
 }
 
 // nome que vai no estilo da legenda (.ass): o nome completo é único por peso (ex.: "Montserrat Black")
-// + ajuste de tamanho: toda fonte sai com o mesmo "em" da Arial Black aprovada (senão umas ficam miúdas)
+// + ajuste de tamanho: toda fonte sai com o mesmo "em" da Anton aprovada (senão umas ficam miúdas)
 export function fonteParaLegenda(arquivo) {
   const arq = path.join(PASTA_FONTES, path.basename(arquivo || FONTE_PADRAO));
   if (!fs.existsSync(arq)) throw new Error(`Fonte não encontrada na biblioteca: ${arquivo}`);
