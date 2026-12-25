@@ -2,7 +2,7 @@
 // VolktraEditor — editor de vídeo (serve para TODOS os vídeos)
 // Coloca legenda palavra a palavra, textos que pulam, zoom de impacto e efeitos sonoros
 // gerados por código. Sai em 1080x1920 (vertical, padrão) ou 1920x1080 ("orientacao": "horizontal",
-// YouTube longo), 30 fps, H.264 (placa de vídeo) + AAC, LUFS por destino (Instagram -18, YouTube -14).
+// YouTube longo), 30 fps, H.264 (placa de vídeo) + AAC, -14 LUFS.
 //
 // Uso (na pasta principal do VolktraEditor):
 //   node motor\transcrever.mjs --pasta video-NOME          (1x: gera video-NOME\palavras.json)
@@ -19,6 +19,8 @@
 //                  som (ding|ding3|whoosh|boom|erro), zoom, final } ]
 //   legenda    (opcional) { fonte, y, tamanho, desviar: { y, ate }, ativa }
 //              fonte: arquivo da biblioteca fontes\ (padrão ariblk.ttf; ver node motor\fontes.mjs)
+//              várias vozes (motor\personagens.mjs): a palavra falada sai na cor de cada personagem. personagens: false = todos na cor
+//              do tema; cores: { maria: "#FF5C8A" } = troca a cor de um; nomes: true = o nome de quem fala em cima da legenda
 //              tamanho: % do tamanho aprovado (padrão 100); toda fonte já sai do mesmo tamanho visual
 //              y: altura do centro da legenda em px da saída; desviar: foge de texto do vídeo original
 //              trechos: [[ini, fim], ...] (s do vídeo pronto) = só mostra a legenda nesses trechos (ex.: animado com
@@ -70,8 +72,8 @@ import { fileURLToPath } from 'node:url';
 import { exigirFfmpeg, resolverPasta } from './dependencias.mjs';
 import { descartar } from './fala.mjs';
 import { fonteParaLegenda, metricas, FONTE_PADRAO } from './fontes.mjs';
-import { resolverTema, corAss } from './temas.mjs';
 import { lufsAlvo, picoAlvo } from './perfis.mjs';
+import { resolverTema, corAss, textoQueContrasta } from './temas.mjs';
 import { lerMarca, filtroLogo } from './marca.mjs';
 import { gerarMusica as gerarMusicaMotor, sementeDe, gravarWav, MUSICAS, MUSICA_RESERVA } from './musica.mjs';
 import { criarMesa, gerarAmbiente, aplicarEco, AMBIENTES } from './efeitos.mjs';
@@ -102,7 +104,7 @@ const LEG_Y = CFG.legenda?.y ?? (HORIZONTAL ? 870 : 1440); // vertical: metade d
 const DESVIO = CFG.legenda?.desviar;              // { y, ate }
 const { nome: LEG_FONTE, ajuste: LEG_AJUSTE } = fonteParaLegenda(CFG.legenda?.fonte || FONTE_PADRAO); // biblioteca fontes\
 // 92 px (76 no horizontal) = tamanho aprovado da Arial Black; outras fontes são igualadas a ele; "tamanho" em % (padrão 100)
-const LEG_TAM = Math.round((HORIZONTAL ? 76 : 92) * LEG_AJUSTE * (CFG.legenda?.tamanho ?? 100) / 100);
+const LEG_TAM = Math.round((HORIZONTAL ? 76 : 108) * LEG_AJUSTE * (CFG.legenda?.tamanho ?? 100) / 100);
 const LEG_CONTORNO = Math.max(0, Math.round(CFG.legenda?.contornoPx ?? (HORIZONTAL ? 7 : 8)));
 const TEMA = resolverTema(CFG.legenda || {});     // cores e estilo do destaque (motor\temas.mjs)
 // Kit Premium: jeitos extras de destacar a palavra (gigante, emoji, colorida, tremer), elementos por cima e filtros de cor
@@ -116,11 +118,6 @@ const semAc = (w) => String(w).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerC
 const REALCE = new Set([].concat(CFG.legenda?.realce || []).map(semAc).filter(Boolean));
 const CARIMBO_TAM = HORIZONTAL ? 110 : 118, CARIMBO_FINAL_TAM = HORIZONTAL ? 170 : 190;
 const CARIMBO_LARG = HORIZONTAL ? 1700 : 920;     // largura máxima dos textos que pulam
-const PEDIDO_AUDIO = (() => { try { return JSON.parse(fs.readFileSync(path.join(PASTA, 'pedido.json'), 'utf8')); } catch { return {}; } })();
-const LUFS_FINAL = lufsAlvo({ perfil: CFG.perfil || PEDIDO_AUDIO.perfil, plataformas: CFG.plataformas || PEDIDO_AUDIO.plataformas, lufs: CFG.lufs ?? PEDIDO_AUDIO.lufs });
-const PICO_FINAL = Number.isFinite(+PEDIDO_AUDIO.pico) && PEDIDO_AUDIO.pico !== null && PEDIDO_AUDIO.pico !== undefined
-  ? Math.max(-6, Math.min(0, +PEDIDO_AUDIO.pico))
-  : picoAlvo({ perfil: CFG.perfil || PEDIDO_AUDIO.perfil, plataformas: CFG.plataformas || PEDIDO_AUDIO.plataformas });
 const VOL_EFEITOS = Number.isFinite(+CFG.volumeEfeitos) && CFG.volumeEfeitos !== null ? +CFG.volumeEfeitos : 0.55; // "volumeEfeitos" no edicao.json muda o volume geral dos efeitos
 const CARIMBOS = CFG.carimbos || [];
 // "enxugar": o vídeo e as palavras vêm do enxugar.mjs (pausas e vícios já cortados)
@@ -129,8 +126,10 @@ const ENXUTO = (CFG.enxugar && CFG.enxugar.ativo !== false) || (Array.isArray(CF
 if (ENXUTO && !fs.existsSync(path.join(PASTA, 'trabalho', 'enxuto.mp4'))) { console.log('Falta o vídeo enxuto: rode antes  node motor\enxugar.mjs --pasta ' + path.basename(PASTA)); process.exit(1); }
 const VIDEO = ENXUTO ? 'trabalho/enxuto.mp4' : CFG.video, SAIDA = CFG.saida || 'video_editado.mp4';
 const FOCO_X = Math.min(1, Math.max(0, CFG.focoX ?? 0.5)), FOCO_Y = Math.min(1, Math.max(0, CFG.focoY ?? 0.5));
-const NARR = CFG.narracao || null;
-const NARR_INI = NARR ? (CFG.narracaoInicio ?? 0.25) : 0;
+// vídeo + narração com trechos cortados: a narração também vem cortada do enxugar.mjs, já no tempo do vídeo (começa em 0)
+const NARR = CFG.narracao ? (ENXUTO ? 'trabalho/enxuto-narracao.wav' : CFG.narracao) : null;
+const NARR_INI = NARR && !ENXUTO ? (CFG.narracaoInicio ?? 0.25) : 0;
+if (NARR && ENXUTO && !fs.existsSync(path.join(PASTA, NARR))) { console.log('Falta a narração cortada junto com o vídeo: rode antes  node motor/enxugar.mjs --pasta ' + path.basename(PASTA)); process.exit(1); }
 const CARIMBO_Y = CFG.carimboY ?? (HORIZONTAL ? 330 : 720);
 
 // ------------------------------------------------------------------ informações do vídeo original
@@ -231,14 +230,14 @@ const WEBCAM = (() => {
 // ------------------------------------------------------------------ palavras corrigidas
 const ARQ_PAL = path.join(PASTA, CFG.palavras || (ENXUTO ? 'palavras_enxuto.json' : 'palavras.json'));
 if (!fs.existsSync(ARQ_PAL)) console.log('Aviso: sem palavras.json — o vídeo sai sem legenda.');
-const { palavras: brutas, corrigido } = fs.existsSync(ARQ_PAL) ? JSON.parse(fs.readFileSync(ARQ_PAL, 'utf8')) : { palavras: [] };
+const { palavras: brutas, corrigido, personagens: PERSONAGENS } = fs.existsSync(ARQ_PAL) ? JSON.parse(fs.readFileSync(ARQ_PAL, 'utf8')) : { palavras: [] };
 // palavras que já saíram corrigidas (enxugar.mjs / cortes.mjs aplicam as "correcoes" antes): não aplica de novo
 const CORRECOES = corrigido ? {} : CFG.correcoes || {};
 // marcações de som ([Música], (risos)) e laços do Whisper não viram legenda (motor\fala.mjs; mantém os índices das correções)
 const LIXO = descartar(brutas);
 let pal = brutas.map((p, i) => {
   let c = CORRECOES[i]; if (c === undefined) c = {}; if (typeof c === 'string') c = { w: c };
-  return { w: c.w ?? p.w, t0: (c.t0 ?? p.t0) + NARR_INI, t1: (c.t1 ?? p.t1) + NARR_INI, lixo: LIXO.has(i) && CORRECOES[i] === undefined };
+  return { w: c.w ?? p.w, t0: (c.t0 ?? p.t0) + NARR_INI, t1: (c.t1 ?? p.t1) + NARR_INI, q: p.q, lixo: LIXO.has(i) && CORRECOES[i] === undefined };
 }).filter((p) => p.w && !p.lixo);
 // palavra "esticada" pelo reconhecimento: encosta no fim (a fala real costuma estar no fim)
 for (const p of pal) { if (p.t1 - p.t0 > 0.75) p.t0 = p.t1 - 0.45; if (p.t1 - p.t0 < 0.08) p.t1 = p.t0 + 0.08; }
@@ -249,7 +248,7 @@ const blocos = []; let atual = [];
 const fecha = () => { if (atual.length) blocos.push(atual); atual = []; };
 for (const p of pal) {
   const letras = atual.reduce((s, x) => s + x.w.length + 1, 0) + p.w.length;
-  if (atual.length && (atual.length >= MAX_PALAVRAS || letras > MAX_LETRAS || p.t0 - atual.at(-1).t1 > 0.35)) fecha();
+  if (atual.length && (atual.length >= MAX_PALAVRAS || letras > MAX_LETRAS || p.t0 - atual.at(-1).t1 > 0.35 || p.q !== atual.at(-1).q)) fecha();
   atual.push(p);
   if (/[.,!?]$/.test(p.w)) fecha();
 }
@@ -258,10 +257,13 @@ fecha();
 // ------------------------------------------------------------------ legenda .ass
 const tempo = (x) => { x = Math.max(0, x); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), s = (x % 60).toFixed(2).padStart(5, '0'); return `${h}:${String(m).padStart(2, '0')}:${s}`; };
 const limpa = (w) => { w = w.replace(/[.,]+$/, ''); return TEMA.maiusculas ? w.toLocaleUpperCase('pt-BR') : w; };
-const COR_TXT = corAss(TEMA.cor), COR_DEST = corAss(TEMA.destaque), COR_CAIXA_TXT = corAss(TEMA.caixaTexto);
+const COR_TXT_TEMA = corAss(TEMA.cor), COR_DEST_TEMA = corAss(TEMA.destaque), COR_CAIXA_TXT_TEMA = corAss(TEMA.caixaTexto);
 const COR_REALCE = corAss(/^#[0-9a-f]{6}$/i.test(CFG.legenda?.corRealce || '') ? CFG.legenda.corRealce : '#FF3B3B');
 const CORES = { verde: '&H0045D63A&', vermelho: '&H003B3BFF&', branco: '&H00FFFFFF&', ouro: '&H0000C4FF&' };
 const ev = [];
+// várias vozes: a cor de quem está falando (legenda.cores > a do personagem > a do tema)
+const corDaVoz = (q) => { const c = q && PERSONAGENS && CFG.legenda?.personagens !== false ? CFG.legenda?.cores?.[q] || PERSONAGENS[q]?.cor : null; return /^#[0-9a-f]{6}$/i.test(c || '') ? c : null; };
+const COM_NOMES = !!PERSONAGENS && CFG.legenda?.nomes === true;
 // px de uma medida da fonte (o libass escala a fonte para winAscent+winDescent = tamanho)
 const pxF = (u) => u * LEG_TAM / LEG_MET.altura;
 // caixa arredondada (desenho .ass) de l x a px com cantos de raio r
@@ -276,6 +278,8 @@ if (LEG_ATIVA) blocos.forEach((b, k) => {
   const fim = Math.min(k + 1 < blocos.length ? blocos[k + 1][0].t0 : DUR, b.at(-1).t1 + 0.35);
   const y = DESVIO && b[0].t0 < DESVIO.ate ? DESVIO.y : LEG_Y;
   const palavras = b.map((q) => limpa(q.w));
+  const corVoz = corDaVoz(b[0].q), COR_DEST = corVoz ? corAss(corVoz) : COR_DEST_TEMA, COR_CAIXA_TXT = corVoz ? corAss(textoQueContrasta(corVoz)) : COR_CAIXA_TXT_TEMA;
+  const COR_TXT = corVoz && TEMA.estilo === 'simples' ? COR_DEST : COR_TXT_TEMA; // sem palavra destacada: a frase inteira na cor de quem fala
   // posição de cada palavra na linha (para a caixa): a linha é centralizada em W/2
   const larg = palavras.map((w) => pxF(LEG_MET.largura(w))), espaco = pxF(LEG_MET.largura(' ')) * ESP_FATOR;
   const total = larg.reduce((s, x) => s + x, 0) + espaco * (palavras.length - 1);
@@ -287,6 +291,10 @@ if (LEG_ATIVA) blocos.forEach((b, k) => {
     const cima = linhaBase - capH - padY - (TEMA.maiusculas ? 0 : capH * 0.08);
     return { cx: inicioX[j] + larg[j] / 2, cy: (cima + baixo) / 2, l: larg[j] + padX * 2, a: baixo - cima };
   };
+  if (COM_NOMES && PERSONAGENS[b[0].q] && !PERSONAGENS[b[0].q].narrador) { // nome de quem fala, em cima da legenda (o narrador não tem)
+    const novo = k === 0 || blocos[k - 1][0].q !== b[0].q, tam = Math.round(LEG_TAM * 0.5);
+    ev.push(`Dialogue: 2,${tempo(b[0].t0)},${tempo(fim)},Leg,,0,0,0,,{\\an5\\pos(${W / 2},${Math.round(y - LEG_TAM * 0.92)})\\fs${tam}\\bord${Math.max(2, Math.round(LEG_CONTORNO * 0.7))}\\shad2\\c${COR_DEST}${novo ? '\\fad(120,0)' : ''}}${String(PERSONAGENS[b[0].q].nome).replace(/[{}\\]/g, '')}`);
+  }
   b.forEach((p, i) => {
     const z = i + 1 < b.length ? b[i + 1].t0 : fim;
     const pop = i === 0 && TEMA.estilo !== 'caixa' ? '\\fscx70\\fscy70\\t(0,90,\\fscx108\\fscy108)\\t(90,160,\\fscx100\\fscy100)' : '';
@@ -345,8 +353,8 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Leg,${LEG_FONTE},${LEG_TAM},${COR_TXT.slice(0, -1)},&H00FFFFFF,${corAss(TEMA.contorno).slice(0, -1)},&H90000000,0,0,0,0,100,100,0,0,1,${LEG_CONTORNO},5,5,60,60,0,1
-Style: Caixa,Arial,10,${COR_DEST.slice(0, -1)},&H00FFFFFF,&H00000000,&H90000000,0,0,0,0,100,100,0,0,1,0,6,5,0,0,0,1
+Style: Leg,${LEG_FONTE},${LEG_TAM},${COR_TXT_TEMA.slice(0, -1)},&H00FFFFFF,${corAss(TEMA.contorno).slice(0, -1)},&H90000000,0,0,0,0,100,100,0,0,1,${LEG_CONTORNO},5,5,60,60,0,1
+Style: Caixa,Arial,10,${COR_DEST_TEMA.slice(0, -1)},&H00FFFFFF,&H00000000,&H90000000,0,0,0,0,100,100,0,0,1,0,6,5,0,0,0,1
 Style: Carimbo,Arial Black,${CARIMBO_TAM},&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0000000,0,0,0,0,100,100,0,0,1,11,7,5,40,40,0,1
 Style: Flash,Arial,10,&H00FFFFFF,&H00FFFFFF,&H00FFFFFF,&H00FFFFFF,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
 ${EL ? EL.estilos.join('\n') + '\n' : ''}
@@ -411,7 +419,10 @@ const MUSICA = (CFG.musica ?? (NARR ? MUSICA_RESERVA() : false)) && gerarMusica(
 // volume que abaixa durante a fala (ducking): trechos de fala com folga, juntando pausas curtas
 const falas = [];
 for (const p of pal) { const u = falas.at(-1); if (u && p.t0 - u[1] < 0.8) u[1] = p.t1; else falas.push([p.t0, p.t1]); }
-const duck = falas.map(([a, b]) => `clip(min((t-${(a - 0.35).toFixed(2)})/0.3,(${(b + 0.5).toFixed(2)}-t)/0.5),0,1)`).reduce((s, e) => `max(${s},${e})`, '0');
+// o max() vai em árvore (metade com metade): em fila, um dentro do outro, vídeo com ~100 trechos de fala passava do limite de
+// parênteses do ffmpeg e não gravava. O valor é o mesmo.
+const maior = (l) => (l.length < 2 ? l[0] ?? '0' : `max(${maior(l.slice(0, l.length >> 1))},${maior(l.slice(l.length >> 1))})`);
+const duck = maior(falas.map(([a, b]) => `clip(min((t-${(a - 0.35).toFixed(2)})/0.3,(${(b + 0.5).toFixed(2)}-t)/0.5),0,1)`));
 const volExpr = (normal, narrando) => `'${normal}-${(normal - narrando).toFixed(3)}*${duck}'`;
 
 // ------------------------------------------------------------------ zoom de impacto (expressão por quadro)
@@ -485,7 +496,7 @@ IMAGENS.forEach((im, k) => {
 // compressor (opcional, "compressor": true): segura os picos do bumbo quando o áudio é só música + efeitos,
 // senão o loudnorm não consegue chegar a -14 LUFS sem estourar o pico (usado pelo animado.mjs sem narração)
 const COMP = CFG.compressor ? 'acompressor=threshold=0.08:ratio=4:attack=3:release=120:makeup=2,alimiter=limit=0.7:level=false,' : '';
-filtro.push(`${mix.join('')}amix=inputs=${mix.length}:normalize=0:duration=longest,atrim=0:${DUR.toFixed(3)},${COMP}loudnorm=I=${LUFS_FINAL}:TP=${PICO_FINAL}:LRA=11${COMP ? ',aresample=48000,alimiter=limit=0.7:attack=1:release=60:level=false' : ''}[a]`);
+filtro.push(`${mix.join('')}amix=inputs=${mix.length}:normalize=0:duration=longest,atrim=0:${DUR.toFixed(3)},${COMP}loudnorm=I=${lufsAlvo({ perfil: CFG.perfil, plataformas: CFG.plataformas, lufs: CFG.lufs })}:TP=${picoAlvo({ perfil: CFG.perfil, plataformas: CFG.plataformas })}:LRA=11${COMP ? ',aresample=48000,alimiter=limit=0.7:attack=1:release=60:level=false' : ''}[a]`);
 const filtroTxt = filtro.join(';');
 fs.writeFileSync(path.join(TRAB, 'filtro.txt'), filtroTxt);
 

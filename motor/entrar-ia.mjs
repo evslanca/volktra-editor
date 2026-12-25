@@ -1,7 +1,6 @@
 // =====================================================================================
 // VolktraEditor — ENTRAR NA CONTA DA IA (o "Instalar VolktraEditor.bat" chama depois de instalar a IA)
-//   node motor\entrar-ia.mjs --ia <claude|codex|antigravity|gemini>     (sem --ia = a IA de CLI escolhida no programa;
-//   o Muse, agente padrão do Eliel, não tem login: nada aqui mexe nele)
+//   node motor\entrar-ia.mjs --ia <claude|codex|antigravity|gemini>     (sem --ia = a IA escolhida no programa)
 // Já conectada: só avisa. Não conectada: abre o login da própria IA (navegador) nesta janela e confere de novo.
 // Sai com 0 mesmo se não der para entrar (a instalação continua; o programa avisa depois).
 // =====================================================================================

@@ -60,11 +60,12 @@
         document.body.appendChild(caixa);
       } else if (!sim && caixa) { caixa.remove(); caixa = null; location.reload(); }
     };
-    const sinal = () => fetch('/api/janela/sinal', { method: 'POST', keepalive: true })
+    const sinal = () => fetch(`/api/janela/sinal?foco=${!document.hidden && document.hasFocus() ? 1 : 0}`, { method: 'POST', keepalive: true })
       .then((r) => { if (!r.ok) throw 0; falhas = 0; fechado(false); })
-      .catch(() => { if (++falhas >= 2) fechado(true); });
+      .catch(() => { if (++falhas >= 2 && !window.VOLKTRA_OFICINA) fechado(true); });
     sinal(); setInterval(sinal, 4000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) sinal(); });
+    document.addEventListener('visibilitychange', () => sinal());
+    addEventListener('blur', () => sinal()); // saiu da frente: o aviso do Windows já pode aparecer
     addEventListener('pagehide', () => navigator.sendBeacon('/api/janela/saiu'));
     // links de fora (passo a passo do Google, da Meta...) abrem no navegador do usuário, onde ele já está logado
     document.addEventListener('click', (e) => {
@@ -84,10 +85,11 @@
     fontes: 'letras tipografia', sons: 'audio musica musicas efeitos sonoros trilha biblioteca de audio importar som whoosh', transicoes: 'efeitos troca de cena', biblioteca: 'estilo importar exemplo', estilos: 'biblioteca de estilos molde ajustar ajuste variacao modelo',
     roteiro: 'texto ideia script', animado: 'do zero motion explicativo 3d', carrossel: 'instagram post slides imagens feed stories',
     thumb: 'thumbnail capa miniatura youtube imagem', marca: 'brand kit logo cores identidade vinheta abertura encerramento', youtube: 'canal metricas upload seo comentarios',
-    atualizacao: 'atualizar versao nova update programa baixar',
+    atualizacao: 'atualizar versao nova update programa baixar voltar versao anterior',
+    ias: 'claude codex antigravity gemini login entrar conta instalar ia assistente trocar testar chave', saude: 'consertar reparar erro problema instalar bibliotecas diagnostico suporte relatorio atalho',
     midia: 'fotos videos imagens b-roll broll banco de imagens pexels pixabay stock livre direitos',
     cenasusuario: 'cenas criadas novas 3d animacao tipo de cena biblioteca',
-    perfis: 'perfis de canal padrao regras modelo aprovado lacolmeia eliellanca',
+    perfis: 'perfil perfis canal padrao do canal regras modelo aprovado piloto webcam fixa',
   };
   const ABAS_YT = [['ideias', 'Ideias (achar vídeos que bombaram)'], ['lives', 'Lives (ao vivo, mais assistidas)'], ['painel', 'Painel (métricas)'], ['upload', 'Upload'], ['seo', 'SEO dos vídeos'], ['engajamento', 'Comentários'], ['conexoes', 'Conexões e credenciais']];
   const iconeYt = itens.find((i) => i.tela === 'youtube')?.icone || '';

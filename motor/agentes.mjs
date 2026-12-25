@@ -3,10 +3,7 @@
 //   node motor\agentes.mjs            gera o AGENTS.md da pasta principal
 //   node motor\agentes.mjs --conferir só diz se o AGENTS.md está em dia (sai com 1 se não estiver)
 //
-// A FONTE continua sendo o CLAUDE.md + .claude\skills\ (o Claude Code só acha as skills lá) MAIS o bloco
-// "Regras do Eliel" do AGENTS.md atual, entre os marcadores eliel:inicio/eliel:fim: o gerador PRESERVA esse
-// bloco (nunca sobrescreve as regras do Eliel). Sem marcadores, o bloco padrão abaixo entra.
-// O AGENTS.md é curto de propósito
+// A FONTE continua sendo o CLAUDE.md + .claude\skills\ (o Claude Code só acha as skills lá). O AGENTS.md é curto de propósito
 // (o Antigravity corta arquivos de regras grandes): manda ler o CLAUDE.md, explica o que muda para outra IA e lista as skills
 // (nome, quando usar e o caminho), lidas do "name"/"description" de cada SKILL.md. Skill nova ou descrição mudada = rodar de novo.
 // Roda sozinho no motor\empacotar.mjs. Não rodar no computador do cliente (o AGENTS.md é do pacote: mudar ele lá vira "conflito" na atualização).
@@ -27,32 +24,6 @@ function lerSkill(pasta) {
   return { nome: campo('name') || pasta, desc: campo('description'), refer: fs.existsSync(path.join(PASTA_SKILLS, pasta, 'referencia.md')) };
 }
 
-const BLOCO_ELIEL_PADRAO = [
-  '<!-- eliel:inicio — regras do Eliel: o gerador (motor\\agentes.mjs) preserva este bloco, não apague os marcadores -->',
-  '## Regras do Eliel (valem para qualquer agente; Muse é o padrão)',
-  '',
-  '- **Muse é o agente editor-chefe padrão** (fila local `projetos/fila-muse/<id>.json` + `<id>.progresso.json` +',
-  '  `<id>.resultado.json`); Claude Code, Codex, Antigravity e Gemini CLI são opcionais no menu lateral.',
-  '- Legenda e título sem caixa, sem borda e sem linha em volta: só texto legível com sombra/contorno forte,',
-  '  **sempre centralizada no centro do quadro**.',
-  '- Áudio: Instagram ~-18 LUFS (pico ≤-2 dBTP); YouTube -14 LUFS. Medir antes de entregar.',
-  '- Nunca criança identificável em propaganda comercial. Nunca preço em comentário/DM: convidar para',
-  '  Direct/WhatsApp sem valor. Exclusividade = personalização, nunca "não existe em loja nenhuma".',
-  '- Voz e música variam por projeto; nada de texto genérico. Nada é publicado sozinho: o vídeo sai pronto',
-  '  para o Eliel aprovar a versão exata.',
-  '<!-- eliel:fim -->',
-].join('\n');
-
-/** bloco do Eliel do AGENTS.md atual (entre os marcadores), ou o padrão */
-function blocoEliel() {
-  try {
-    const atual = fs.readFileSync(ARQ, 'utf8');
-    const m = atual.match(/<!-- eliel:inicio[\s\S]*?<!-- eliel:fim -->/);
-    if (m) return m[0];
-  } catch { }
-  return BLOCO_ELIEL_PADRAO;
-}
-
 export function gerarAgentes() {
   const skills = fs.readdirSync(PASTA_SKILLS, { withFileTypes: true })
     .filter((d) => d.isDirectory() && fs.existsSync(path.join(PASTA_SKILLS, d.name, 'SKILL.md'))).map((d) => ({ pasta: d.name, ...lerSkill(d.name) }));
@@ -63,9 +34,7 @@ export function gerarAgentes() {
     '',
     '<!-- Gerado por motor\\agentes.mjs a partir do CLAUDE.md e de .claude\\skills\\. Não edite à mão: mude lá e rode o script. -->',
     '',
-    'Este projeto foi escrito para o Claude Code, mas vale igual para qualquer assistente (Muse, Codex, Antigravity, Gemini CLI...).',
-    '',
-    blocoEliel(),
+    'Este projeto foi escrito para o Claude Code, mas vale igual para qualquer assistente (Codex, Antigravity, Gemini CLI...).',
     '',
     '## Antes de qualquer tarefa',
     '1. **Leia o arquivo `CLAUDE.md` inteiro** (pasta principal). Ele é o arquivo de regras deste projeto: formato dos vídeos,',
@@ -88,6 +57,13 @@ export function gerarAgentes() {
     '  dizer que está certo. Se você não consegue ver imagens, diga isso na última mensagem.',
     '- Chamado pelo botão "Editar agora": comandos só `node` (os scripts do motor). No Windows, npm/npx sempre como `npm.cmd`/`npx.cmd`.',
     '- Arquivos `.bat` precisam de quebra de linha CRLF.',
+    '',
+    '<!-- eliel:inicio -->',
+    '## Melhorias do Eliel',
+    '- Muse é o agente editor-chefe padrão; outros agentes são opcionais.',
+    '- Legenda v5 Anton centralizada sem caixa; Instagram -18 LUFS, YouTube -14 LUFS.',
+    '- Explainer: 132 estilos em Estilos de vídeo.',
+    '<!-- eliel:fim -->',
     '',
   ].join('\n');
 }

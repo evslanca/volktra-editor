@@ -29,3 +29,7 @@ FONTES DO WINDOWS (nao vem dentro do pacote)
   (C:\Windows\Fonts) para uso local.
 
 Navegador: o VolktraEditor usa o Microsoft Edge ou o Google Chrome que ja estao no computador.
+
+  Estilos Explainer (motor\explainer\)
+    doorlessai/explainer-video - licenca MIT (texto em motor\explainer\LICENSE-MIT.txt,
+    origem em motor\explainer\NOTICE.md). 132 demos Three.js/Canvas + runtime.
